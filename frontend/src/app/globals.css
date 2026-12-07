@@ -1,0 +1,419 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --text-xs: 14px;
+  --text-xs--line-height: 20px;
+  --text-xs--font-weight: 400;
+  --text-xs--letter-spacing: 0;
+
+  --text-sm: 15px;
+  --text-sm--line-height: 22px;
+  --text-sm--font-weight: 400;
+  --text-sm--letter-spacing: 0;
+
+  --text-base: 16px;
+  --text-base--line-height: 24px;
+  --text-base--font-weight: 400;
+  --text-base--letter-spacing: 0;
+
+  --text-lg: 18px;
+  --text-lg--line-height: 28px;
+  --text-lg--font-weight: 400;
+  --text-lg--letter-spacing: 0;
+
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-xl--font-weight: 600;
+  --text-xl--letter-spacing: 0;
+
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+  --text-2xl--font-weight: 600;
+  --text-2xl--letter-spacing: 0;
+
+  --text-3xl: 28px;
+  --text-3xl--line-height: 36px;
+  --text-3xl--font-weight: 700;
+  --text-3xl--letter-spacing: 0;
+
+  --text-4xl: 32px;
+  --text-4xl--line-height: 40px;
+  --text-4xl--font-weight: 700;
+  --text-4xl--letter-spacing: 0;
+
+  --text-5xl: 40px;
+  --text-5xl--line-height: 48px;
+  --text-5xl--font-weight: 700;
+  --text-5xl--letter-spacing: 0;
+
+  --text-6xl: 48px;
+  --text-6xl--line-height: 56px;
+  --text-6xl--font-weight: 700;
+  --text-6xl--letter-spacing: 0;
+
+  --text-7xl: 64px;
+  --text-7xl--line-height: 72px;
+  --text-7xl--font-weight: 700;
+  --text-7xl--letter-spacing: 0;
+
+  --text-8xl: 96px;
+  --text-8xl--line-height: 104px;
+  --text-8xl--font-weight: 700;
+  --text-8xl--letter-spacing: 0;
+
+  --text-9xl: 128px;
+  --text-9xl--line-height: 136px;
+  --text-9xl--font-weight: 700;
+  --text-9xl--letter-spacing: 0;
+
+  /* shadcn/ui semantic theme tokens (shadcn Zinc Dark default) */
+  --background: 240 10% 3.9%;
+  --foreground: 0 0% 98%;
+  --card: 240 6% 7%;
+  --card-foreground: 0 0% 98%;
+  --popover: 240 6% 10%;
+  --popover-foreground: 0 0% 98%;
+  --primary: 212 100% 55%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 240 3.7% 15.9%;
+  --secondary-foreground: 0 0% 98%;
+  --muted: 240 3.7% 15.9%;
+  --muted-foreground: 240 5% 64.9%;
+  --accent: 240 3.7% 15.9%;
+  --accent-foreground: 0 0% 98%;
+  --destructive: 346 94% 56%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 240 3.7% 15.9%;
+  --input: 240 3.7% 15.9%;
+  --ring: 212 100% 55%;
+  --radius: 0.5rem;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    font-family: "Kanit", system-ui, -apple-system, sans-serif;
+  }
+
+  body {
+    background-color: #09090b;
+    color: #fafafa;
+    font-family: "Kanit", system-ui, -apple-system, sans-serif;
+    @apply text-xs font-light leading-relaxed lg:text-sm;
+  }
+
+  h1 {
+    @apply text-xl font-normal leading-tight lg:text-2xl;
+  }
+
+  h2 {
+    @apply text-lg font-normal leading-snug lg:text-xl;
+  }
+
+  h3 {
+    @apply text-sm font-normal leading-snug lg:text-base;
+  }
+
+  h4 {
+    @apply text-xs font-normal lg:text-sm;
+  }
+
+  th {
+    @apply text-xs font-normal lg:text-sm;
+  }
+
+  label {
+    @apply text-xs font-light lg:text-sm;
+  }
+
+  button {
+    @apply font-normal;
+  }
+
+  strong,
+  b {
+    @apply font-normal;
+  }
+
+  input,
+  select,
+  textarea {
+    @apply text-xs font-light lg:text-sm;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  a[href],
+  select:not(:disabled),
+  summary,
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled) {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
+/* Subtle shadcn Zinc Dark Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #09090b;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #27272a;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #3f3f46;
+}
+
+/* FullCalendar v7 — shadcn Light (White) Theme */
+.music-school-fullcalendar {
+  --fc-classic-background: #ffffff;
+  --fc-classic-faint: #f9fafb;
+  --fc-classic-muted: #f3f4f6;
+  --fc-classic-strong: #e5e7eb;
+  --fc-classic-foreground: #111827;
+  --fc-classic-faint-foreground: #9ca3af;
+  --fc-classic-muted-foreground: #4b5563;
+  --fc-classic-border: #e5e7eb;
+  --fc-classic-strong-border: #d1d5db;
+  --fc-classic-primary: #1b84ff;
+  --fc-classic-primary-foreground: #ffffff;
+  --fc-classic-event: transparent;
+  --fc-classic-event-contrast: #111827;
+  --fc-classic-today: rgba(27, 132, 255, 0.08);
+  --fc-classic-highlight: rgba(27, 132, 255, 0.14);
+}
+
+.music-school-fullcalendar .fc,
+.music-school-fullcalendar .fc-classic-n5m {
+  font-family: "Kanit", system-ui, -apple-system, sans-serif;
+  @apply text-xs lg:text-sm;
+}
+
+.music-school-fullcalendar .fc-daygrid-day,
+.music-school-fullcalendar .fc-event,
+.music-school-fullcalendar__day-cell {
+  cursor: pointer;
+}
+
+/* shadcn Zinc Dark Mode Palette & Hierarchy (excluding white FullCalendar surface) */
+html.dark body {
+  background-color: #09090b;
+  color: #fafafa;
+}
+
+html.dark .bg-\[\#0d0e12\]:not(.music-school-fullcalendar *),
+html.dark .bg-\[\#0d0e12\]\/95:not(.music-school-fullcalendar *) {
+  background-color: #09090b !important;
+}
+
+html.dark .bg-\[\#111217\]:not(.music-school-fullcalendar *) {
+  background-color: #111113 !important;
+}
+
+html.dark .bg-\[\#16181f\]:not(.music-school-fullcalendar *),
+html.dark .bg-\[\#16181f\]\/60:not(.music-school-fullcalendar *) {
+  background-color: #18181b !important;
+}
+
+html.dark .bg-\[\#1b1d26\]:not(.music-school-fullcalendar *),
+html.dark .hover\:bg-\[\#1b1d26\]:not(.music-school-fullcalendar *):hover,
+html.dark .hover\:bg-\[\#1b1c22\]:not(.music-school-fullcalendar *):hover,
+html.dark .hover\:bg-\[\#16181f\]:not(.music-school-fullcalendar *):hover,
+html.dark .hover\:bg-\[\#16181f\]\/60:not(.music-school-fullcalendar *):hover,
+html.dark .hover\:bg-\[\#16181f\]\/50:not(.music-school-fullcalendar *):hover {
+  background-color: #27272a !important;
+}
+
+html.dark .border-\[\#1e2028\]:not(.music-school-fullcalendar *),
+html.dark .border-\[\#26272f\]:not(.music-school-fullcalendar *) {
+  border-color: #27272a !important;
+}
+
+html.dark .divide-\[\#1e2028\]:not(.music-school-fullcalendar *) > :not([hidden]) ~ :not([hidden]) {
+  border-color: #27272a !important;
+}
+
+html.dark .text-\[\#f5f5f5\]:not(.music-school-fullcalendar *),
+html.dark .text-\[\#f5f5f5\]\/90:not(.music-school-fullcalendar *),
+html.dark .hover\:text-\[\#f5f5f5\]:not(.music-school-fullcalendar *):hover {
+  color: #fafafa !important;
+}
+
+html.dark .text-\[\#9a9cae\]:not(.music-school-fullcalendar *) {
+  color: #a1a1aa !important;
+}
+
+html.dark .text-\[\#6b6e7f\]:not(.music-school-fullcalendar *) {
+  color: #71717a !important;
+}
+
+/* Light Mode Theme Overrides (toggled via html.light) */
+html.light {
+  color-scheme: light;
+  --background: 220 14% 96%;
+  --foreground: 221 39% 11%;
+  --card: 0 0% 100%;
+  --card-foreground: 221 39% 11%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 221 39% 11%;
+  --primary: 212 100% 55%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 220 14% 96%;
+  --secondary-foreground: 221 39% 11%;
+  --muted: 220 14% 96%;
+  --muted-foreground: 215 14% 34%;
+  --accent: 220 13% 91%;
+  --accent-foreground: 221 39% 11%;
+  --destructive: 346 94% 56%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 220 13% 91%;
+  --input: 220 13% 91%;
+  --ring: 212 100% 55%;
+}
+
+html.light body {
+  background-color: #f4f5f7;
+  color: #111827;
+}
+
+html.light .bg-\[\#0d0e12\],
+html.light .bg-\[\#0d0e12\]\/95 {
+  background-color: #f4f5f7 !important;
+}
+
+html.light .bg-\[\#111217\] {
+  background-color: #ffffff !important;
+}
+
+html.light .bg-\[\#16181f\],
+html.light .bg-\[\#16181f\]\/60 {
+  background-color: #f3f4f6 !important;
+}
+
+html.light .bg-\[\#1b1d26\],
+html.light .hover\:bg-\[\#1b1d26\]:hover,
+html.light .hover\:bg-\[\#1b1c22\]:hover,
+html.light .hover\:bg-\[\#16181f\]:hover,
+html.light .hover\:bg-\[\#16181f\]\/60:hover,
+html.light .hover\:bg-\[\#16181f\]\/50:hover {
+  background-color: #e5e7eb !important;
+}
+
+html.light .bg-\[\#1b1c22\] {
+  background-color: #ffffff !important;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+html.light .music-school-dashboard__usage-track {
+  background-color: #e5e7eb !important;
+  box-shadow: none;
+}
+
+html.light .border-\[\#1e2028\],
+html.light .border-\[\#26272f\] {
+  border-color: #e5e7eb !important;
+}
+
+html.light .divide-\[\#1e2028\]> :not([hidden])~ :not([hidden]) {
+  border-color: #e5e7eb !important;
+}
+
+html.light .text-\[\#f5f5f5\],
+html.light .text-\[\#f5f5f5\]\/90,
+html.light .hover\:text-\[\#f5f5f5\]:hover {
+  color: #111827 !important;
+}
+
+html.light .text-\[\#9a9cae\] {
+  color: #4b5563 !important;
+}
+
+html.light .text-\[\#6b6e7f\] {
+  color: #6b7280 !important;
+}
+
+/* Sidebar & TopBar active items in Light Mode */
+html.light .music-school-sidebar__item--active,
+html.light .music-school-topbar__subnav-item--active {
+  background-color: #1b84ff !important;
+  color: #ffffff !important;
+}
+
+html.light .music-school-sidebar__item--active .music-school-sidebar__item-icon,
+html.light .music-school-topbar__subnav-item--active .music-school-topbar__subnav-icon {
+  color: #ffffff !important;
+}
+
+/* HeroUI monochrome Zinc surfaces in Light Mode */
+html.light .bg-\[\#18181b\] {
+  background-color: #ffffff !important;
+}
+
+html.light .bg-\[\#18181b\]:not([class*="border-l-["]),
+html.light .border-white\/\[0\.06\]:not([class*="border-l-["]) {
+  border-color: #e5e7eb !important;
+}
+
+html.light .bg-\[\#18181b\][class*="border-l-["],
+html.light .border-white\/\[0\.06\][class*="border-l-["] {
+  border-top-color: #e5e7eb !important;
+  border-right-color: #e5e7eb !important;
+  border-bottom-color: #e5e7eb !important;
+}
+
+html.light .hover\:bg-\[\#1f1f23\]:hover {
+  background-color: #f9fafb !important;
+}
+
+html.light .bg-\[\#27272a\] {
+  background-color: #f3f4f6 !important;
+}
+
+html.light .hover\:bg-\[\#3f3f46\]:hover {
+  background-color: #e5e7eb !important;
+}
+
+html.light .text-\[\#f4f4f5\],
+html.light .text-\[\#e4e4e7\],
+html.light .text-\[\#d4d4d8\] {
+  color: #111827 !important;
+}
+
+html.light .text-\[\#a1a1aa\],
+html.light .text-\[\#71717a\] {
+  color: #4b5563 !important;
+}
+
+html.light .bg-\[\#f4f4f5\].text-\[\#09090b\] {
+  background-color: #111827 !important;
+  color: #ffffff !important;
+}
+
+html.light .bg-\[\#f4f4f5\].text-\[\#09090b\]:hover {
+  background-color: #1f2937 !important;
+  color: #ffffff !important;
+}
+
+/* Handled above with border-l-[...] status strip preservation */
+
+html.light ::-webkit-scrollbar-track {
+  background: #f4f5f7;
+}
+
+html.light ::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+}
