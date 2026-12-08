@@ -408,7 +408,7 @@ export default function FullCalendarBoard({
           {selectedDate && (
             <span
               id="music-school-fc-selected-pill"
-              className="music-school-fullcalendar__selected-pill rounded-md bg-[#1b84ff]/12 px-2.5 py-0.5 text-xs lg:text-sm font-normal text-[#1b84ff]"
+              className="music-school-fullcalendar__selected-pill rounded-md bg-[#1b84ff]/15 px-2.5 py-0.5 text-xs lg:text-sm font-normal text-[#1b84ff]"
             >
               เลือกวันที่: {selectedDate}
             </span>

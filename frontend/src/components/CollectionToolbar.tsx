@@ -73,7 +73,7 @@ export default function CollectionToolbar({
       className="music-school-toolbar flex flex-col gap-3 rounded-xl border border-[#1e2028] bg-[#111217] p-3.5 xl:flex-row xl:items-center xl:justify-between"
     >
       <div id="music-school-collection-toolbar-box" className="music-school-toolbar__filters flex flex-1 flex-wrap items-center gap-2.5">
-        <div id="music-school-collection-toolbar-box-2" className="music-school-toolbar__search relative min-w-[220px] flex-1 sm:max-w-xs">
+        <div id="music-school-collection-toolbar-box-2" className="music-school-toolbar__search relative w-full basis-full sm:w-auto sm:basis-auto sm:min-w-[220px] sm:flex-1 sm:max-w-xs">
           <i
             id="music-school-collection-toolbar-icon" className="music-school-collection-toolbar__icon ri-search-line pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs lg:text-sm text-[#6b6e7f]"
             aria-hidden="true"
@@ -111,6 +111,8 @@ export default function CollectionToolbar({
               emptyText={filter.emptyText}
               options={filter.options}
               onChange={filter.onChange}
+              className="min-w-[calc(50%-0.375rem)] flex-1 sm:min-w-0 sm:flex-none"
+              triggerClassName="h-9 w-full sm:w-auto sm:min-w-[170px]"
             />
           ) : (
             <select
@@ -118,7 +120,7 @@ export default function CollectionToolbar({
               id={`${idPrefix}-filter-${filter.id}`}
               value={filter.value}
               onChange={(e) => filter.onChange(e.target.value)}
-              className="music-school-toolbar__select rounded-lg border border-[#1e2028] bg-[#16181f] px-3 py-2 text-xs lg:text-sm text-[#f5f5f5] focus:border-[#1b84ff] focus:outline-none"
+              className="music-school-toolbar__select h-9 min-w-[calc(50%-0.375rem)] flex-1 rounded-lg border border-[#1e2028] bg-[#16181f] px-3 text-xs lg:text-sm text-[#f5f5f5] focus:border-[#1b84ff] focus:outline-none sm:min-w-0 sm:flex-none"
             >
               <option id={`music-school-collection-toolbar-option-${_idx}`} className="music-school-collection-toolbar__option" value="all">{filter.allLabel}</option>
               {filter.options.map((opt, _idx1) => (
@@ -136,7 +138,7 @@ export default function CollectionToolbar({
             value={sortValue}
             onChange={(e) => onSortChange(e.target.value)}
             aria-label="เรียงลำดับ"
-            className="music-school-toolbar__select rounded-lg border border-[#1e2028] bg-[#16181f] px-3 py-2 text-xs lg:text-sm text-[#f5f5f5] focus:border-[#1b84ff] focus:outline-none"
+            className="music-school-toolbar__select h-9 min-w-[calc(50%-0.375rem)] flex-1 rounded-lg border border-[#1e2028] bg-[#16181f] px-3 text-xs lg:text-sm text-[#f5f5f5] focus:border-[#1b84ff] focus:outline-none sm:min-w-0 sm:flex-none"
           >
             {sortOptions.map((opt, _idx) => (
               <option id={`music-school-collection-toolbar-option-3-${_idx}`} className="music-school-collection-toolbar__option-3" key={opt.value} value={opt.value}>
@@ -195,11 +197,11 @@ export default function CollectionToolbar({
         )}
       </div>
 
-      <div id="music-school-collection-toolbar-box-4" className="music-school-toolbar__layout-controls flex flex-wrap items-center justify-end gap-2">
+      <div id="music-school-collection-toolbar-box-4" className="music-school-toolbar__layout-controls flex w-full flex-wrap items-center justify-between gap-2 border-t border-[#1e2028] pt-2.5 sm:w-auto sm:justify-end sm:border-t-0 sm:pt-0">
         {viewMode === "grid" && (
           <div
             id={`${idPrefix}-grid-columns`}
-            className="music-school-toolbar__cols inline-flex items-center gap-0.5 rounded-lg bg-[#16181f] p-0.5"
+            className="music-school-toolbar__cols hidden items-center gap-0.5 rounded-lg bg-[#16181f] p-0.5 sm:inline-flex"
             title="จำนวนคอลัมน์ Grid"
           >
             <span id="music-school-collection-toolbar-text-2" className="music-school-collection-toolbar__text-2 px-2 text-xs lg:text-sm font-normal text-[#6b6e7f]">
@@ -226,14 +228,14 @@ export default function CollectionToolbar({
 
         <div
           id={`${idPrefix}-view-toggle`}
-          className="music-school-toolbar__view-toggle inline-flex rounded-lg bg-[#16181f] p-0.5"
+          className="music-school-toolbar__view-toggle grid w-full grid-cols-2 rounded-lg bg-[#16181f] p-0.5 sm:inline-flex sm:w-auto"
         >
           <button
             id={`${idPrefix}-view-grid`}
             type="button"
             onClick={() => onViewModeChange("grid")}
             aria-pressed={viewMode === "grid"}
-            className={`music-school-toolbar__view-btn inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs lg:text-sm font-normal transition ${
+            className={`music-school-toolbar__view-btn inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs lg:text-sm font-normal transition ${
               viewMode === "grid"
                 ? "bg-[#1b84ff] text-white"
                 : "text-[#9a9cae] hover:text-[#f5f5f5]"
@@ -247,7 +249,7 @@ export default function CollectionToolbar({
             type="button"
             onClick={() => onViewModeChange("list")}
             aria-pressed={viewMode === "list"}
-            className={`music-school-toolbar__view-btn inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs lg:text-sm font-normal transition ${
+            className={`music-school-toolbar__view-btn inline-flex items-center justify-center gap-1.5 rounded-md px-3 py-1.5 text-xs lg:text-sm font-normal transition ${
               viewMode === "list"
                 ? "bg-[#1b84ff] text-white"
                 : "text-[#9a9cae] hover:text-[#f5f5f5]"

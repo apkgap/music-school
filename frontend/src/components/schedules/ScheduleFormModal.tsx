@@ -841,7 +841,7 @@ export default function ScheduleFormModal({
         {formError && (
           <div
             id="music-school-schedule-form-error"
-            className="music-school-schedule-form__error rounded-lg bg-[#f8285a]/12 px-3 py-2 text-xs lg:text-sm text-[#f8285a]"
+            className="music-school-schedule-form__error rounded-lg bg-[#f8285a]/15 px-3 py-2 text-xs lg:text-sm text-[#f8285a]"
           >
             <i id="music-school-schedule-form-icon-4" className="music-school-schedule-form__icon-4 ri-error-warning-line mr-1.5" aria-hidden="true" />
             {formError}

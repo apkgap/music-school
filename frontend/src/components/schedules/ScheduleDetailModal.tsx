@@ -362,13 +362,13 @@ export default function ScheduleDetailModal({
                 </span>
                 <span
                   id="music-school-schedule-detail-count-absent"
-                  className="music-school-schedule-detail__counter rounded-md bg-[#f8285a]/12 px-2.5 py-1 text-[#f8285a]"
+                  className="music-school-schedule-detail__counter rounded-md bg-[#f8285a]/15 px-2.5 py-1 text-[#f8285a]"
                 >
                   ขาด {counters.absent}
                 </span>
                 <span
                   id="music-school-schedule-detail-count-excused"
-                  className="music-school-schedule-detail__counter rounded-md bg-[#9a9cae]/12 px-2.5 py-1 text-[#9a9cae]"
+                  className="music-school-schedule-detail__counter rounded-md bg-[#9a9cae]/15 px-2.5 py-1 text-[#9a9cae]"
                 >
                   ลา {counters.excused}
                 </span>

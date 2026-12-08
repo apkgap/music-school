@@ -167,7 +167,7 @@ export default function CoursesPage() {
             </h2>
             <span
               id="music-school-courses-count"
-              className="music-school-badge music-school-badge--active inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs lg:text-sm font-normal bg-[#17c653]/12 text-[#17c653]"
+              className="music-school-badge music-school-badge--active inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs lg:text-sm font-normal bg-[#17c653]/15 text-[#17c653]"
             >
               {filteredCourses.length} คอร์ส
             </span>

@@ -3,6 +3,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import ImageUploader from "@/components/ImageUploader";
 import Modal from "@/components/Modal";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
 import type { Schedule, ScheduleEnrollment, User } from "@/types/models";
 
 interface LessonLogFormModalProps {
@@ -243,21 +247,21 @@ export default function LessonLogFormModal({
           id="music-school-lesson-log-topic-field"
           className="music-school-lesson-log-form__field"
         >
-          <label
+          <Label
             id="music-school-lesson-log-topic-label"
             htmlFor="music-school-lesson-log-topic-input"
             className="music-school-lesson-log-form__label block text-xs lg:text-sm font-normal text-[#9a9cae]"
           >
             หัวข้อที่สอนวันนี้
-          </label>
-          <input
+          </Label>
+          <Input
             id="music-school-lesson-log-topic-input"
             type="text"
             required
             value={topic}
             onChange={(e) => setTopic(e.target.value)}
             placeholder="เช่น C Major Scale & Arpeggio"
-            className={`music-school-lesson-log-form__input ${INPUT_CLASS}`}
+            className="music-school-lesson-log-form__input mt-1.5 border-[#1e2028] bg-[#16181f]"
           />
         </div>
 
@@ -265,20 +269,20 @@ export default function LessonLogFormModal({
           id="music-school-lesson-log-summary-field"
           className="music-school-lesson-log-form__field"
         >
-          <label
+          <Label
             id="music-school-lesson-log-summary-label"
             htmlFor="music-school-lesson-log-summary-textarea"
             className="music-school-lesson-log-form__label block text-xs lg:text-sm font-normal text-[#9a9cae]"
           >
             สรุปพัฒนาการ
-          </label>
-          <textarea
+          </Label>
+          <Textarea
             id="music-school-lesson-log-summary-textarea"
             rows={2}
             value={summary}
             onChange={(e) => setSummary(e.target.value)}
             placeholder="จุดที่ทำได้ดีและสิ่งที่ต้องฝึกต่อ"
-            className={`music-school-lesson-log-form__textarea ${INPUT_CLASS}`}
+            className="music-school-lesson-log-form__textarea mt-1.5 border-[#1e2028] bg-[#16181f]"
           />
         </div>
 
@@ -290,40 +294,40 @@ export default function LessonLogFormModal({
             id="music-school-lesson-log-homework-field"
             className="music-school-lesson-log-form__field sm:col-span-2"
           >
-            <label
+            <Label
               id="music-school-lesson-log-homework-label"
               htmlFor="music-school-lesson-log-homework-input"
               className="music-school-lesson-log-form__label block text-xs lg:text-sm font-normal text-[#9a9cae]"
             >
               การบ้าน
-            </label>
-            <input
+            </Label>
+            <Input
               id="music-school-lesson-log-homework-input"
               type="text"
               value={homework}
               onChange={(e) => setHomework(e.target.value)}
               placeholder="เช่น ฝึกซ้อมห้องที่ 1-16"
-              className={`music-school-lesson-log-form__input ${INPUT_CLASS}`}
+              className="music-school-lesson-log-form__input mt-1.5 border-[#1e2028] bg-[#16181f]"
             />
           </div>
           <div
             id="music-school-lesson-log-practice-field"
             className="music-school-lesson-log-form__field"
           >
-            <label
+            <Label
               id="music-school-lesson-log-practice-label"
               htmlFor="music-school-lesson-log-practice-input"
               className="music-school-lesson-log-form__label block text-xs lg:text-sm font-normal text-[#9a9cae]"
             >
               เวลาซ้อม (นาที/วัน)
-            </label>
-            <input
+            </Label>
+            <Input
               id="music-school-lesson-log-practice-input"
               type="number"
               min={0}
               value={practiceMinutes}
               onChange={(e) => setPracticeMinutes(Number(e.target.value))}
-              className={`music-school-lesson-log-form__input ${INPUT_CLASS}`}
+              className="music-school-lesson-log-form__input mt-1.5 border-[#1e2028] bg-[#16181f]"
             />
           </div>
         </div>
@@ -351,22 +355,24 @@ export default function LessonLogFormModal({
           id="music-school-lesson-log-form-actions"
           className="music-school-lesson-log-form__actions flex justify-end gap-2 pt-2"
         >
-          <button
+          <Button
             id="music-school-lesson-log-cancel-btn"
             type="button"
+            variant="destructive"
             onClick={onClose}
-            className="music-school-lesson-log-form__cancel-btn rounded-lg bg-[#f8285a] px-4 py-2 text-xs lg:text-sm font-normal text-white transition hover:bg-[#e11d48]"
+            className="music-school-lesson-log-form__cancel-btn"
           >
             ยกเลิก
-          </button>
-          <button
+          </Button>
+          <Button
             id="music-school-lesson-log-submit-btn"
             type="submit"
-            className="music-school-lesson-log-form__submit-btn inline-flex items-center gap-1.5 rounded-lg bg-[#1b84ff] px-4 py-2 text-xs lg:text-sm font-normal text-white transition hover:bg-[#156fd6]"
+            disabled={submitting}
+            className="music-school-lesson-log-form__submit-btn"
           >
             <i id="music-school-lesson-log-form-submit-icon" className="music-school-lesson-log-form__submit-icon ri-check-line" />
-            บันทึกผล
-          </button>
+            {submitting ? "กำลังบันทึก..." : "บันทึกผล"}
+          </Button>
         </div>
       </form>
     </Modal>
