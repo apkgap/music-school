@@ -12,6 +12,7 @@ import SearchableSelect from "@/components/ui/SearchableSelect";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import {
   Table,
   TableBody,
@@ -56,6 +57,7 @@ const amountLabel = (amount: number): string =>
 export default function BillingPage() {
   const { data: schoolData } = useSchoolData();
   const { user } = useCurrentUser();
+  const { confirm } = useConfirm();
   const canCreate = user?.role === "admin" || user?.role === "teacher";
   const canVoid = user?.role === "admin";
 
@@ -143,11 +145,14 @@ export default function BillingPage() {
   };
 
   const handleVoid = async (payment: PaymentRecord) => {
-    const ok = window.confirm(
-      `ยืนยันการยกเลิกการชำระเงินของ ${payment.student_name} จำนวน ${amountLabel(
+    const ok = await confirm({
+      tone: "danger",
+      title: "ยกเลิกการชำระเงิน",
+      description: `ยืนยันการยกเลิกการชำระเงินของ ${payment.student_name} จำนวน ${amountLabel(
         payment.amount
-      )} ใช่หรือไม่? รายการที่ถูกยกเลิกแล้วจะนับรวมในรายงานไม่ได้อีก`
-    );
+      )} ใช่หรือไม่? รายการที่ถูกยกเลิกแล้วจะนับรวมในรายงานไม่ได้อีก`,
+      confirmText: "ยกเลิกการชำระเงิน",
+    });
     if (!ok || voidingId) return;
     setVoidingId(payment.id);
     try {

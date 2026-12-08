@@ -3,6 +3,7 @@ import "@fontsource/kanit/300.css";
 import "@fontsource/kanit/400.css";
 import "remixicon/fonts/remixicon.css";
 import AppShell from "@/components/AppShell";
+import ConfirmProvider from "@/components/ui/ConfirmDialog";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -31,7 +32,9 @@ export default function RootLayout({
         id="music-school-body"
         className="music-school-body min-h-screen bg-[#0d0e12] text-xs font-light text-[#f5f5f5] antialiased lg:text-sm"
       >
-        <AppShell>{children}</AppShell>
+        <ConfirmProvider>
+          <AppShell>{children}</AppShell>
+        </ConfirmProvider>
       </body>
     </html>
   );

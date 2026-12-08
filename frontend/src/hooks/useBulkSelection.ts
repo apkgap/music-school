@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 
 export function useBulkSelection(visibleIds: string[]) {
+  const { confirm } = useConfirm();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [bulkDeleting, setBulkDeleting] = useState(false);
 
@@ -41,9 +43,12 @@ export function useBulkSelection(visibleIds: string[]) {
       onAfterDelete: () => Promise<void>
     ) => {
       if (selectedIds.length === 0 || bulkDeleting) return;
-      const ok = window.confirm(
-        `ต้องการลบรายการที่เลือกทั้งหมด ${selectedIds.length} รายการใช่หรือไม่?`
-      );
+      const ok = await confirm({
+        tone: "danger",
+        title: "ลบรายการที่เลือก",
+        description: `ต้องการลบรายการที่เลือกทั้งหมด ${selectedIds.length} รายการใช่หรือไม่?`,
+        confirmText: "ลบ",
+      });
       if (!ok) return;
 
       setBulkDeleting(true);
@@ -55,7 +60,7 @@ export function useBulkSelection(visibleIds: string[]) {
         setBulkDeleting(false);
       }
     },
-    [selectedIds, bulkDeleting]
+    [selectedIds, bulkDeleting, confirm]
   );
 
   return {

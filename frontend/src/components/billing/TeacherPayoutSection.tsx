@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import PageSkeleton from "@/components/PageSkeleton";
 import Pagination from "@/components/Pagination";
 import DatePicker from "@/components/ui/DatePicker";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import SearchableSelect from "@/components/ui/SearchableSelect";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -81,6 +82,7 @@ export default function TeacherPayoutSection({
   teachers,
   canManage,
 }: TeacherPayoutSectionProps) {
+  const { confirm, notify } = useConfirm();
   const [payouts, setPayouts] = useState<PayoutListResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -149,9 +151,11 @@ export default function TeacherPayoutSection({
       setError("อัตราต่อครั้งต้องเป็นตัวเลขที่ไม่ติดลบ");
       return;
     }
-    const ok = window.confirm(
-      `คำนวณค่าตอบแทนจากข้อมูลเช็กชื่อช่วง ${thaiDate.format(new Date(generateFrom))} - ${thaiDate.format(new Date(generateTo))} (นับเฉพาะมาเรียน/มาสาย) อัตราเริ่มต้น ${amountLabel(rate)}/ครั้ง ใช่หรือไม่?`
-    );
+    const ok = await confirm({
+      title: "คำนวณค่าตอบแทนจากเช็กชื่อ",
+      description: `ช่วง ${thaiDate.format(new Date(generateFrom))} - ${thaiDate.format(new Date(generateTo))} นับเฉพาะมาเรียน/มาสาย อัตราเริ่มต้น ${amountLabel(rate)}/ครั้ง รายการที่จ่ายแล้วจะถูกข้าม`,
+      confirmText: "คำนวณ",
+    });
     if (!ok) return;
     setGenerating(true);
     setError(null);
@@ -163,9 +167,11 @@ export default function TeacherPayoutSection({
       });
       setCurrentPage(1);
       await loadPayouts();
-      window.alert(
-        `สร้าง/ปรับร่างค่าตอบแทนแล้ว ${created.length} รายการ (สถานะรอจ่าย)`
-      );
+      await notify({
+        tone: "success",
+        title: "สร้างร่างค่าตอบแทนสำเร็จ",
+        description: `สร้าง/ปรับร่างค่าตอบแทนแล้ว ${created.length} รายการ (สถานะรอจ่าย)`,
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "คำนวณค่าตอบแทนไม่สำเร็จ");
     } finally {
@@ -198,9 +204,11 @@ export default function TeacherPayoutSection({
   };
 
   const handleMarkPaid = async (payout: TeacherPayout) => {
-    const ok = window.confirm(
-      `ยืนยันจ่ายค่าตอบแทนให้ ${payout.teacher_name} จำนวน ${amountLabel(payout.amount)} ใช่หรือไม่?`
-    );
+    const ok = await confirm({
+      title: "ยืนยันจ่ายค่าตอบแทน",
+      description: `จ่ายค่าตอบแทนให้ ${payout.teacher_name} จำนวน ${amountLabel(payout.amount)} สำหรับช่วง ${thaiDate.format(new Date(payout.period_from))} - ${thaiDate.format(new Date(payout.period_to))} (${payout.sessions_count} ครั้ง × ${amountLabel(payout.rate_per_session)})`,
+      confirmText: "จ่าย",
+    });
     if (!ok) return;
     setBusyId(payout.id);
     setError(null);
@@ -215,9 +223,12 @@ export default function TeacherPayoutSection({
   };
 
   const handleVoid = async (payout: TeacherPayout) => {
-    const ok = window.confirm(
-      `ยืนยันการยกเลิกค่าตอบแทนของ ${payout.teacher_name} (${amountLabel(payout.amount)}) ใช่หรือไม่?`
-    );
+    const ok = await confirm({
+      tone: "danger",
+      title: "ยกเลิกค่าตอบแทน",
+      description: `ยืนยันการยกเลิกค่าตอบแทนของ ${payout.teacher_name} (${amountLabel(payout.amount)}) ใช่หรือไม่?`,
+      confirmText: "ยกเลิก",
+    });
     if (!ok) return;
     setBusyId(payout.id);
     setError(null);

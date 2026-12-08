@@ -38,6 +38,7 @@
 - [x] **แก้ไขบันทึกผลเรียนจาก UI** — ปุ่ม "แก้ไข" ในหน้า lesson-logs ใช้ LessonLogFormModal โหมด edit
 - [x] **ลืมรหัสผ่านที่หน้า login** — โฟลว์ forgot → token → reset 3 ขั้นตอน
 - [ ] ลบหน้าทดลอง `frontend/src/app/test-upload/` เมื่อไม่ต้องใช้
+- [x] **Popup ยืนยันแบบ shadcn แทน window.confirm/alert** — `ConfirmProvider` + `useConfirm()` ใน `components/ui/ConfirmDialog.tsx` ใช้ทั้ง billing/payouts/holidays/bulk-delete แล้ว
 
 ## หมายเหตุค้าง
 

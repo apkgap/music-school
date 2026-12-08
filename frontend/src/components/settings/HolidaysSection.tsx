@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Modal from "@/components/Modal";
 import PageSkeleton from "@/components/PageSkeleton";
 import DatePicker from "@/components/ui/DatePicker";
+import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -41,6 +42,7 @@ const formatHolidayDate = (dateText: string): string => {
 };
 
 export default function HolidaysSection({ isAdmin }: HolidaysSectionProps) {
+  const { confirm } = useConfirm();
   const [holidays, setHolidays] = useState<Holiday[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -130,11 +132,14 @@ export default function HolidaysSection({ isAdmin }: HolidaysSectionProps) {
   };
 
   const handleDelete = async (holiday: Holiday) => {
-    const ok = window.confirm(
-      `ต้องการลบวันหยุด "${holiday.name} (วันที่ ${formatHolidayDate(
+    const ok = await confirm({
+      tone: "danger",
+      title: "ลบวันหยุด",
+      description: `ต้องการลบวันหยุด "${holiday.name}" (วันที่ ${formatHolidayDate(
         holiday.holiday_date
-      )})" ใช่หรือไม่?`
-    );
+      )}) ใช่หรือไม่?`,
+      confirmText: "ลบ",
+    });
     if (!ok || deletingId) return;
     setDeletingId(holiday.id);
     try {
