@@ -83,3 +83,19 @@ HTTP Request -> Handler -> Service -> Repository -> PostgreSQL (pgx/v5)
 - Validate user roles (`admin`, `teacher`, `student`) in middleware and service layer.
 - Always check and wrap errors with context (`fmt.Errorf("...: %w", err)`).
 - Never commit `.env` or contents of `uploads/` (except `.gitkeep`).
+
+---
+
+## 8. Git Workflow (standing instruction)
+After every **completed unit of work** (a task that passes `go vet`/`go build`/`go test` and `npx tsc --noEmit` + BEM check), commit and push to **both** `main` and `dev` without waiting for a separate request.
+- Do not commit half-finished or failing work; finish and verify the task first.
+- Group changes into logical commits (one concern per commit); never include `.env`, secrets, or `uploads/`.
+- `main` is the source of truth. `dev` must be kept as a fast-forward of `main`.
+- Push sequence:
+  ```bash
+  git push origin main
+  git branch -f dev main        # dev trails main; fast-forward local dev
+  git push origin dev
+  ```
+  If `dev` has its own commits not on `main`, merge `main` into `dev` and push instead of force-moving the branch.
+- Never rewrite pushed history or force-push `main`.
