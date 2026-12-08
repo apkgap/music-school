@@ -46,7 +46,7 @@ func (h *SchoolHandler) saveTeacher(w http.ResponseWriter, r *http.Request, id s
 		writeJSON(w, http.StatusBadRequest, apiResponse{Success: false, Error: "invalid teacher data"})
 		return
 	}
-	teacher, err := h.svc.SaveTeacher(r.Context(), id, req)
+	teacher, err := h.svc.SaveTeacher(r.Context(), actorID(r), id, req)
 	if err != nil {
 		handleServiceError(w, "save teacher", err)
 		return

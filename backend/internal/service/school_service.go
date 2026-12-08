@@ -18,13 +18,17 @@ import (
 type SchoolService struct {
 	repo         *repository.SchoolRepository
 	scheduleRepo *repository.ScheduleRepository
+	auditRepo    *repository.AuditRepository
+	holidayRepo  *repository.HolidayRepository
 }
 
 // NewSchoolService constructs a SchoolService.
-func NewSchoolService(repo *repository.SchoolRepository, scheduleRepo *repository.ScheduleRepository) *SchoolService {
+func NewSchoolService(repo *repository.SchoolRepository, scheduleRepo *repository.ScheduleRepository, auditRepo *repository.AuditRepository, holidayRepo *repository.HolidayRepository) *SchoolService {
 	return &SchoolService{
 		repo:         repo,
 		scheduleRepo: scheduleRepo,
+		auditRepo:    auditRepo,
+		holidayRepo:  holidayRepo,
 	}
 }
 
@@ -38,10 +42,10 @@ func validateUUID(id, field string) error {
 // GetBootstrapData fetches all core entities from PostgreSQL concurrently.
 func (s *SchoolService) GetBootstrapData(ctx context.Context) (model.BootstrapData, error) {
 	var (
-		wg         sync.WaitGroup
-		data       model.BootstrapData
-		firstErr   error
-		errOnce    sync.Once
+		wg       sync.WaitGroup
+		data     model.BootstrapData
+		firstErr error
+		errOnce  sync.Once
 	)
 	setErr := func(err error) {
 		if err != nil {
@@ -130,24 +134,40 @@ func (s *SchoolService) ListUsersByFilter(ctx context.Context, role string, isAc
 	return s.repo.ListUsersFiltered(ctx, cleanRole, isActive, strings.TrimSpace(query))
 }
 
-func (s *SchoolService) CreateUser(ctx context.Context, req model.UpsertUserRequest) (model.User, error) {
+func (s *SchoolService) CreateUser(ctx context.Context, actorID string, req model.UpsertUserRequest) (model.User, error) {
 	if strings.TrimSpace(req.Email) == "" || strings.TrimSpace(req.FullName) == "" {
 		return model.User{}, fmt.Errorf("%w: email and full_name are required", ErrInvalidInput)
 	}
 	if req.Role != "admin" && req.Role != "teacher" && req.Role != "student" {
 		return model.User{}, fmt.Errorf("%w: invalid role", ErrInvalidInput)
 	}
-	return s.repo.CreateUser(ctx, req)
+	created, err := s.repo.CreateUser(ctx, req)
+	if err != nil {
+		return model.User{}, err
+	}
+	s.auditRepo.Record(ctx, actorID, "user.create", "user", &created.ID, map[string]any{
+		"email": created.Email,
+		"role":  created.Role,
+	})
+	return created, nil
 }
 
-func (s *SchoolService) UpdateUser(ctx context.Context, id string, req model.UpsertUserRequest) (model.User, error) {
+func (s *SchoolService) UpdateUser(ctx context.Context, actorID, id string, req model.UpsertUserRequest) (model.User, error) {
 	if err := validateUUID(id, "user id"); err != nil {
 		return model.User{}, err
 	}
 	if strings.TrimSpace(req.FullName) == "" || strings.TrimSpace(req.Email) == "" {
 		return model.User{}, fmt.Errorf("%w: email and full_name are required", ErrInvalidInput)
 	}
-	return s.repo.UpdateUser(ctx, id, req)
+	updated, err := s.repo.UpdateUser(ctx, id, req)
+	if err != nil {
+		return model.User{}, err
+	}
+	s.auditRepo.Record(ctx, actorID, "user.update", "user", &updated.ID, map[string]any{
+		"email": updated.Email,
+		"role":  updated.Role,
+	})
+	return updated, nil
 }
 
 func (s *SchoolService) ListCourses(ctx context.Context) ([]model.Course, error) {
@@ -274,6 +294,9 @@ func (s *SchoolService) CreatePackageWithSchedules(ctx context.Context, req mode
 	if err := validateCreatePackageWithSchedulesRequest(&req); err != nil {
 		return model.CreatePackageWithSchedulesResult{}, err
 	}
+	if err := s.checkHolidayDates(ctx, req.ScheduledDates); err != nil {
+		return model.CreatePackageWithSchedulesResult{}, err
+	}
 	return s.repo.CreatePackageWithSchedules(ctx, req)
 }
 
@@ -343,12 +366,43 @@ func validateScheduleRequest(req model.SaveScheduleRequest) error {
 	return nil
 }
 
+// checkHolidayDates rejects scheduling on school closure days with a clear
+// 400-level error listing the offending dates.
+func (s *SchoolService) checkHolidayDates(ctx context.Context, dates []string) error {
+	if s.holidayRepo == nil || len(dates) == 0 {
+		return nil
+	}
+	blocked, err := s.holidayRepo.HolidayDates(ctx, dates)
+	if err != nil {
+		return fmt.Errorf("check holidays: %w", err)
+	}
+	if len(blocked) > 0 {
+		return fmt.Errorf("%w: cannot schedule on school holiday date(s): %s", ErrInvalidInput, strings.Join(blocked, ", "))
+	}
+	return nil
+}
+
 func (s *SchoolService) CreateSchedules(ctx context.Context, req model.SaveScheduleRequest) ([]model.Schedule, error) {
 	if err := validateScheduleRequest(req); err != nil {
 		return nil, err
 	}
 	if req.RepeatWeeks > 52 {
 		return nil, fmt.Errorf("%w: repeat_weeks cannot exceed 52", ErrInvalidInput)
+	}
+	weeks := req.RepeatWeeks
+	if weeks < 1 {
+		weeks = 1
+	}
+	baseDate, err := time.Parse("2006-01-02", req.ScheduledDate)
+	if err != nil {
+		return nil, fmt.Errorf("%w: scheduled_date must be YYYY-MM-DD", ErrInvalidInput)
+	}
+	dates := make([]string, 0, weeks)
+	for w := 0; w < weeks; w++ {
+		dates = append(dates, baseDate.AddDate(0, 0, 7*w).Format("2006-01-02"))
+	}
+	if err := s.checkHolidayDates(ctx, dates); err != nil {
+		return nil, err
 	}
 	return s.repo.CreateSchedules(ctx, req)
 }
@@ -358,6 +412,9 @@ func (s *SchoolService) UpdateSchedule(ctx context.Context, id string, req model
 		return model.Schedule{}, err
 	}
 	if err := validateScheduleRequest(req); err != nil {
+		return model.Schedule{}, err
+	}
+	if err := s.checkHolidayDates(ctx, []string{req.ScheduledDate}); err != nil {
 		return model.Schedule{}, err
 	}
 	return s.repo.UpdateSchedule(ctx, id, req)
@@ -425,7 +482,7 @@ func normalizeGender(gender string) string {
 	}
 }
 
-func (s *SchoolService) CreateStudent(ctx context.Context, req model.CreateStudentRequest) (model.StudentWithProfile, error) {
+func (s *SchoolService) CreateStudent(ctx context.Context, actorID string, req model.CreateStudentRequest) (model.StudentWithProfile, error) {
 	req.Username = strings.TrimSpace(req.Username)
 	req.Email = strings.TrimSpace(req.Email)
 	req.FullName = strings.TrimSpace(req.FullName)
@@ -446,7 +503,15 @@ func (s *SchoolService) CreateStudent(ctx context.Context, req model.CreateStude
 	if err != nil {
 		return model.StudentWithProfile{}, fmt.Errorf("hash password: %w", err)
 	}
-	return s.repo.CreateStudentWithProfile(ctx, req, string(hashBytes))
+	created, err := s.repo.CreateStudentWithProfile(ctx, req, string(hashBytes))
+	if err != nil {
+		return model.StudentWithProfile{}, err
+	}
+	s.auditRepo.Record(ctx, actorID, "user.create", "user", &created.User.ID, map[string]any{
+		"email": created.User.Email,
+		"role":  created.User.Role,
+	})
+	return created, nil
 }
 
 func (s *SchoolService) GetStudent(ctx context.Context, id string, viewerRole string) (model.StudentWithProfile, error) {
@@ -464,7 +529,7 @@ func (s *SchoolService) GetStudent(ctx context.Context, id string, viewerRole st
 	return res, nil
 }
 
-func (s *SchoolService) UpdateStudent(ctx context.Context, id string, req model.UpdateStudentRequest) (model.StudentWithProfile, error) {
+func (s *SchoolService) UpdateStudent(ctx context.Context, actorID, id string, req model.UpdateStudentRequest) (model.StudentWithProfile, error) {
 	if err := validateUUID(id, "student id"); err != nil {
 		return model.StudentWithProfile{}, err
 	}
@@ -492,14 +557,28 @@ func (s *SchoolService) UpdateStudent(ctx context.Context, id string, req model.
 		h := string(hashBytes)
 		optionalHash = &h
 	}
-	return s.repo.UpdateStudentWithProfile(ctx, id, req, optionalHash)
+	updated, err := s.repo.UpdateStudentWithProfile(ctx, id, req, optionalHash)
+	if err != nil {
+		return model.StudentWithProfile{}, err
+	}
+	s.auditRepo.Record(ctx, actorID, "user.update", "user", &updated.User.ID, map[string]any{
+		"email": updated.User.Email,
+		"role":  updated.User.Role,
+	})
+	return updated, nil
 }
 
-func (s *SchoolService) DeleteResource(ctx context.Context, table string, id string) error {
+func (s *SchoolService) DeleteResource(ctx context.Context, actorID, table, id string) error {
 	if err := validateUUID(id, "id"); err != nil {
 		return err
 	}
-	return s.repo.DeleteByID(ctx, table, id)
+	if err := s.repo.DeleteByID(ctx, table, id); err != nil {
+		return err
+	}
+	if table == "users" {
+		s.auditRepo.Record(ctx, actorID, "user.delete", "user", &id, nil)
+	}
+	return nil
 }
 
 func (s *SchoolService) AuthenticateUser(ctx context.Context, identifier, password string) (model.User, error) {

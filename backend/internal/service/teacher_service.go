@@ -22,7 +22,7 @@ func (s *SchoolService) GetTeacher(ctx context.Context, id string) (model.Teache
 	return s.repo.GetTeacher(ctx, id)
 }
 
-func (s *SchoolService) SaveTeacher(ctx context.Context, id string, req model.SaveTeacherRequest) (model.TeacherWithProfile, error) {
+func (s *SchoolService) SaveTeacher(ctx context.Context, actorID string, id string, req model.SaveTeacherRequest) (model.TeacherWithProfile, error) {
 	if id != "" {
 		if err := validateUUID(id, "teacher id"); err != nil {
 			return model.TeacherWithProfile{}, err
@@ -60,6 +60,14 @@ func (s *SchoolService) SaveTeacher(ctx context.Context, id string, req model.Sa
 	if err := tx.Commit(ctx); err != nil {
 		return model.TeacherWithProfile{}, fmt.Errorf("commit teacher save: %w", err)
 	}
+	action := "user.create"
+	if id != "" {
+		action = "user.update"
+	}
+	s.auditRepo.Record(ctx, actorID, action, "user", &user.ID, map[string]any{
+		"email": user.Email,
+		"role":  user.Role,
+	})
 	return model.TeacherWithProfile{User: user, Profile: req.Profile}, nil
 }
 

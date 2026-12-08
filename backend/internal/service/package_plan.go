@@ -22,6 +22,11 @@ func (s *SchoolService) UpdatePackagePlan(ctx context.Context, studentID, packag
 	if err := validatePackagePlanAction(req); err != nil {
 		return err
 	}
+	if req.Action == "book" || req.Action == "move" {
+		if err := s.checkHolidayDates(ctx, []string{req.ScheduledDate}); err != nil {
+			return err
+		}
+	}
 	return s.repo.UpdatePackagePlan(ctx, studentID, packageID, req)
 }
 

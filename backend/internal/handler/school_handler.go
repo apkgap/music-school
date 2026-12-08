@@ -39,9 +39,20 @@ func handleServiceError(w http.ResponseWriter, contextLabel string, err error) {
 		status = http.StatusBadRequest
 	case errors.Is(err, repository.ErrConflict):
 		status = http.StatusConflict
-	case errors.Is(err, pgx.ErrNoRows), errors.Is(err, repository.ErrScheduleNotFound):
+	case errors.Is(err, pgx.ErrNoRows),
+		errors.Is(err, repository.ErrScheduleNotFound),
+		errors.Is(err, repository.ErrPaymentNotFound),
+		errors.Is(err, repository.ErrAttendanceNotFound),
+		errors.Is(err, repository.ErrLessonLogNotFound),
+		errors.Is(err, repository.ErrPackageNotFound),
+		errors.Is(err, repository.ErrEnrollmentNotFound):
 		status = http.StatusNotFound
 		msg = "resource not found"
+	case errors.Is(err, repository.ErrScheduleCancelled),
+		errors.Is(err, repository.ErrInsufficientSessions),
+		errors.Is(err, repository.ErrPackageInactive),
+		errors.Is(err, repository.ErrPackageRestoreLimit):
+		status = http.StatusConflict
 	case errors.As(err, &pgErr):
 		switch pgErr.Code {
 		case "23505":
@@ -59,6 +70,14 @@ func handleServiceError(w http.ResponseWriter, contextLabel string, err error) {
 		Success: false,
 		Error:   msg,
 	})
+}
+
+// actorID returns the authenticated user id from claims for audit purposes.
+func actorID(r *http.Request) string {
+	if claims, ok := auth.ClaimsFromContext(r.Context()); ok {
+		return claims.UserID
+	}
+	return ""
 }
 
 func (h *SchoolHandler) Bootstrap(w http.ResponseWriter, r *http.Request) {
@@ -113,7 +132,7 @@ func (h *SchoolHandler) CreateUser(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, apiResponse{Success: false, Error: "invalid JSON"})
 		return
 	}
-	created, err := h.svc.CreateUser(r.Context(), req)
+	created, err := h.svc.CreateUser(r.Context(), actorID(r), req)
 	if err != nil {
 		handleServiceError(w, "create user", err)
 		return
@@ -127,7 +146,7 @@ func (h *SchoolHandler) UpdateUser(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, apiResponse{Success: false, Error: "invalid JSON"})
 		return
 	}
-	updated, err := h.svc.UpdateUser(r.Context(), chi.URLParam(r, "id"), req)
+	updated, err := h.svc.UpdateUser(r.Context(), actorID(r), chi.URLParam(r, "id"), req)
 	if err != nil {
 		handleServiceError(w, "update user", err)
 		return
@@ -329,7 +348,7 @@ func (h *SchoolHandler) CreateStudent(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, apiResponse{Success: false, Error: "invalid JSON"})
 		return
 	}
-	created, err := h.svc.CreateStudent(r.Context(), req)
+	created, err := h.svc.CreateStudent(r.Context(), actorID(r), req)
 	if err != nil {
 		handleServiceError(w, "create student", err)
 		return
@@ -362,7 +381,7 @@ func (h *SchoolHandler) UpdateStudent(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusBadRequest, apiResponse{Success: false, Error: "invalid JSON"})
 		return
 	}
-	updated, err := h.svc.UpdateStudent(r.Context(), chi.URLParam(r, "id"), req)
+	updated, err := h.svc.UpdateStudent(r.Context(), actorID(r), chi.URLParam(r, "id"), req)
 	if err != nil {
 		handleServiceError(w, "update student", err)
 		return
@@ -372,7 +391,7 @@ func (h *SchoolHandler) UpdateStudent(w http.ResponseWriter, r *http.Request) {
 
 func (h *SchoolHandler) deleteByTable(table string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if err := h.svc.DeleteResource(r.Context(), table, chi.URLParam(r, "id")); err != nil {
+		if err := h.svc.DeleteResource(r.Context(), actorID(r), table, chi.URLParam(r, "id")); err != nil {
 			handleServiceError(w, "delete "+table, err)
 			return
 		}
@@ -390,10 +409,6 @@ func (h *SchoolHandler) DeleteCourse(w http.ResponseWriter, r *http.Request) {
 
 func (h *SchoolHandler) DeleteRoom(w http.ResponseWriter, r *http.Request) {
 	h.deleteByTable("rooms")(w, r)
-}
-
-func (h *SchoolHandler) DeleteLessonLog(w http.ResponseWriter, r *http.Request) {
-	h.deleteByTable("lesson_logs")(w, r)
 }
 
 func (h *SchoolHandler) ListBranches(w http.ResponseWriter, r *http.Request) {

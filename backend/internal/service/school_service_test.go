@@ -13,7 +13,7 @@ func TestCreatePackageWithSchedulesValidation(t *testing.T) {
 	validCourseID := "22222222-2222-2222-2222-222222222222"
 	validTeacherID := "33333333-3333-3333-3333-333333333333"
 
-	svc := NewSchoolService(nil, nil)
+	svc := NewSchoolService(nil, nil, nil, nil)
 
 	tests := []struct {
 		name string
