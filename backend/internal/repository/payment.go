@@ -87,6 +87,26 @@ func (r *PaymentRepository) List(ctx context.Context, f model.PaymentListFilter)
 	return out, nil
 }
 
+// CountAll returns every payment row matching the filter, voided included,
+// so list pages can show an accurate total page count.
+func (r *PaymentRepository) CountAll(ctx context.Context, f model.PaymentListFilter) (int64, error) {
+	const q = `
+		SELECT COUNT(*)
+		FROM payments p
+		JOIN users st ON st.id = p.student_id
+		WHERE ($1 = '' OR p.student_id::text = $1)
+		  AND ($2 = '' OR p.package_id::text = $2)
+		  AND ($3::timestamptz IS NULL OR p.paid_at >= $3::timestamptz)
+		  AND ($4::timestamptz IS NULL OR p.paid_at < $4::timestamptz)
+		  AND ($5 = '' OR st.full_name ILIKE '%' || $5 || '%' OR st.email ILIKE '%' || $5 || '%')
+	`
+	var total int64
+	if err := r.pool.QueryRow(ctx, q, f.StudentID, f.PackageID, f.From, f.To, f.Query).Scan(&total); err != nil {
+		return 0, fmt.Errorf("count payments: %w", err)
+	}
+	return total, nil
+}
+
 // SumPaid returns the total amount of non-voided payments matching the same filters.
 func (r *PaymentRepository) SumPaid(ctx context.Context, f model.PaymentListFilter) (float64, error) {
 	const q = `

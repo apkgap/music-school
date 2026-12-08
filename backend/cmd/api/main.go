@@ -65,6 +65,10 @@ func main() {
 	paymentSvc := service.NewPaymentService(paymentRepo, auditRepo)
 	paymentHandler := handler.NewPaymentHandler(paymentSvc)
 
+	payoutRepo := repository.NewPayoutRepository(pool)
+	payoutSvc := service.NewPayoutService(payoutRepo, auditRepo)
+	payoutHandler := handler.NewPayoutHandler(payoutSvc)
+
 	holidaySvc := service.NewHolidayService(holidayRepo, auditRepo)
 	holidayHandler := handler.NewHolidayHandler(holidaySvc)
 
@@ -160,9 +164,13 @@ func main() {
 			staff.Put("/schedules/{id}", schoolHandler.UpdateSchedule)
 			staff.Patch("/schedules/{id}/cancel", schoolHandler.CancelSchedule)
 			staff.Post("/schedules/{id}/attendance/bulk", scheduleHandler.BulkCheckIn)
-			admin.Get("/payments", paymentHandler.List)
+			staff.Get("/payments", paymentHandler.List)
 			staff.Post("/payments", paymentHandler.Create)
 			admin.Delete("/payments/{id}", paymentHandler.Void)
+			staff.Get("/teacher-payouts", payoutHandler.List)
+			admin.Post("/teacher-payouts/generate", payoutHandler.Generate)
+			admin.Patch("/teacher-payouts/{id}", payoutHandler.Update)
+			admin.Delete("/teacher-payouts/{id}", payoutHandler.Void)
 			r.Get("/holidays", holidayHandler.List)
 			admin.Post("/holidays", holidayHandler.Create)
 			admin.Put("/holidays/{id}", holidayHandler.Update)

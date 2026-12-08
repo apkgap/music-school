@@ -45,7 +45,8 @@ func handleServiceError(w http.ResponseWriter, contextLabel string, err error) {
 		errors.Is(err, repository.ErrAttendanceNotFound),
 		errors.Is(err, repository.ErrLessonLogNotFound),
 		errors.Is(err, repository.ErrPackageNotFound),
-		errors.Is(err, repository.ErrEnrollmentNotFound):
+		errors.Is(err, repository.ErrEnrollmentNotFound),
+		errors.Is(err, repository.ErrPayoutNotFound):
 		status = http.StatusNotFound
 		msg = "resource not found"
 	case errors.Is(err, repository.ErrScheduleCancelled),

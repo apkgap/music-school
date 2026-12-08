@@ -1,6 +1,6 @@
 # Feature Backlog — Music School Management System
 
-บันทึกฟังก์ชันของระบบ (อัปเดต 2026-12-09: รอบ "สร้างเลย" เพิ่ม backend + frontend ชุดใหญ่ตามหัวข้อด้านล่าง)
+บันทึกฟังก์ชันของระบบ (อัปเดต 2026-12-09: เพิ่มฝั่งรายจ่าย — `teacher_payouts` ค่าตอบแทนครูคำนวณจากเช็กชื่อ + แท็บ "ค่าตอบแทน (ครู)" ในหน้า billing)
 
 สิ่งที่ทำแล้วทั้งหมด: auth + RBAC, CRUD ครู/นักเรียน/คอร์ส/ห้อง/สาขา/ความถนัด, แพ็กเกจ + แผนเรียน, ตารางเรียน (กันชน + กันลงวันหยุด), เช็กชื่อ bulk + แก้อุด, บันทึกผลเรียน (เพิ่ม/แก้ไข/ลบ), เงินเข้า (payments) + ยกเลิก, รายงาน/กราฟ/CSV, วันหยุดโรงเรียน, audit log, เปลี่ยน/รีเซ็ตรหัสผ่าน, อัปโหลดรูป webp, แดชบอร์ด admin
 
@@ -12,13 +12,15 @@
 - [x] **ปิดใช้งานครู/นักเรียน** — ใช้ `PUT /api/users/{id}` (`is_active=false`) คงประวัติทั้งหมด (ยังไม่มี endpoint รายตัวครู/นักเรียนโดยเฉพาะ)
 - [x] **แก้/ยกเลิกแพ็กเกจ** — `PUT /api/packages/{id}` และ `DELETE /api/packages/{id}` (status=cancelled)
 - [x] **จัดการรหัสผ่าน** — `POST /api/auth/change-password`, `forgot-password`/`reset-password` (โทเคน sha256 อายุ 1 ชม. dev โหมดคืน token ใน response เพื่อทดสอบ), `PUT /api/users/{id}/password` สำหรับ admin
+- [x] **ค่าตอบแทนอาจารย์ (เงินออก)** — ตาราง `teacher_payouts` (migration 012) + `GET/POST/DELETE /api/teacher-payouts*`, generate ร่างจาก attendance (present+late × อัตรา), คงอัตราเดิมจากรอบก่อน, ห้ามแก้รายการที่ paid/voided แล้ว; ครูเห็นเฉพาะของตัวเอง
+- [ ] **เงินเดือนพนักงาน + ภาษีหัก ณ ที่จ่าย** — ดูแผนในหัวข้อ "แนวทางระบบการเงิน (payroll/ภาษี)" ด้านล่าง
 - [ ] **Refresh token / session rotation** — ยังใช้ signed token อายุยาว (30 วันเมื่อ remember)
 - [x] **วันหยุดโรงเรียน** — ตาราง `holidays` + CRUD และบังคับใช้ใน CreateSchedules / UpdateSchedule / CreatePackageWithSchedules / แผนแพ็กเกจ (book/move)
 - [ ] **Availability รายครู** — ยังเป็นข้อความ `availability_note` เดิม
 - [x] **รายงาน / สถิติ** — `GET /api/reports/summary|revenue|attendance` + export CSV ฝั่ง client
 - [ ] **แจ้งเตือน LINE/email** — ยังไม่มี (โครงสร้างพร้อมต่อ: audit + endpoints รายงาน)
 - [x] **Audit log** — ตาราง `audit_logs` + `GET /api/audit-logs` (admin) + บันทึกใน service ทุก mutation สำคัญ
-- [ ] **Pagination ฝั่ง server ทุก list** — มีแล้วเฉพาะ payments/audit-logs; list เดิมยังดึงทั้งหมด
+- [ ] **Pagination ฝั่ง server ทุก list** — มีแล้วเฉพาะ payments/audit-logs/teacher-payouts; list เดิมยังดึงทั้งหมด
 - [ ] **`GET /api/packages?student_id=`** — repo ยังคืนทั้งหมดยก filter client-side ของ PaymentFormModal
 
 ## ความปลอดภัย / RBAC
@@ -31,7 +33,7 @@
 - [ ] **หน้า role ครู** — "ตารางสอนของฉัน" (ข้อมูลพร้อมแล้วจาก `/api/schedules`, ขอแค่ default filter = ตัวเอง)
 - [ ] **Student portal** — พอร์ทัลนักเรียนดูตาราง/ประวัติ/session เหลือ
 - [x] **หน้ารายงาน** — `/reports` การ์ดสถิติ + กราฟแท่ง + ตาราง % มาเรียน + ปุ่ม CSV
-- [x] **หน้าการเงิน** — `/billing` ตารางเงินเข้า, filter, บันทึกรายการ, ยกเลิก (admin)
+- [x] **หน้าการเงิน** — `/billing` 2 แท็บ: เงินเข้า (นักเรียน) และ ค่าตอบแทน (ครู) พร้อมปุ่มคำนวณจากเช็กชื่อ, full pagination ทั้งคู่
 - [x] **หน้าตั้งค่า** — `/settings` 3 แท็บ: วันหยุด (CRUD), เปลี่ยนรหัสผ่านของฉัน, ประวัติการใช้งาน (audit, admin)
 - [x] **แก้ไขบันทึกผลเรียนจาก UI** — ปุ่ม "แก้ไข" ในหน้า lesson-logs ใช้ LessonLogFormModal โหมด edit
 - [x] **ลืมรหัสผ่านที่หน้า login** — โฟลว์ forgot → token → reset 3 ขั้นตอน
@@ -41,10 +43,31 @@
 
 - `frontend/src/components/ImageUploader.tsx:40` ยังขึ้นข้อความ "Backend ยังไม่เปิด" ทั้งที่ `POST /upload` มีแล้ว
 - `golang.org/x/term`, `golang.org/x/sys` ถูก declare ใน `backend/go.mod` แต่ไม่ได้ใช้ (รัน `go mod tidy`)
-- ต้องรัน migration ใหม่: `go -C backend run ./cmd/migrate` เพื่อสร้างตาราง `payments`, `holidays`, `audit_logs`, `password_reset_tokens`
+- ต้องรัน migration ใหม่: `go -C backend run ./cmd/migrate` เพื่อสร้างตาราง `payments`, `holidays`, `audit_logs`, `password_reset_tokens`, `teacher_payouts` (เครื่อง dev รันถึง 012 แล้ว)
 
 ## การตรวจสอบล่าสุด (2026-12-09)
 
 - `go vet`, `go build`, `go test -count=1 ./...` ผ่านทั้งหมด
-- `npx tsc --noEmit` ผ่าน, `node scripts/bem-id-codemod.mjs --check` PASS (70 ไฟล์)
-- รัน `npm run build` — ดูผลล่าสุดในส่วนหมายเหตุการ integrate
+- `npx tsc --noEmit` ผ่าน, `node scripts/bem-id-codemod.mjs --check` PASS (71 ไฟล์)
+- `npm run build` ผ่าน (คง warning unused ตัวแปรเดิม 2 จุดใน schedules/students)
+
+## แนวทางระบบการเงิน (payroll / ภาษี) — สำหรับเฟสถัดไป
+
+โครงสร้างปัจจุบัน: เงินเข้า = `payments` (นักเรียน), เงินออก = `teacher_payouts` (ค่าตอบแทนครูนับเป็นครั้ง) — แยกตารางแต่กลุ่มเมนู/รายงานเดียวกัน
+
+ลำดับที่ควรทำ:
+
+1. **ภาษีหัก ณ ที่จ่ายค่าตอบแทนครู (จ้างทำของ 40(2))**
+   - เพิ่มคอลัมน์ `tax_rate` (ค่าเริ่มต้น 3%), `tax_amount`, `net_amount` ใน `teacher_payouts`
+   - ตอน generate/แก้ rate ให้คำนวณ gross → tax → net อัตโนมัติ, ยอดที่ตัดจ่ายจริง = net
+   - รายงานสรุป ภ.ง.ด.1 / ใบหัก ณ ที่จ่ายต่อเดือน (CSV สำหรับนักบัญชี)
+2. **เงินเดือนพนักงาน (เงินได้ 40(1))**
+   - ตารางใหม่ `staff_salaries`: employee(user_id), เดือน, base, ค่าตอบแทนพิเศษ, วันลาค้าง, หักประกันสังคม ม.33 5% (เพดานฐาน 15,000 → หักไม่เกิน 750), ภาษี progressive, net, สถานะ pending/paid
+   - ฐานข้อมูล rate: ตารางภาษีบุคคลธรรมดาขั้นบันได (0/5/10/15/20/25/30/35%) + ค่าลดหย่อน ตั้งเป็นตาราง config แก้ปีต่อปีได้ ไม่ต้อง hardcode
+   - ผู้ใช้ role `staff` เพิ่มใน enum หรือ reuse admin ที่ไม่สอน — ตัดสินใจก่อน implement
+3. **รายจ่ายดำเนินการอื่น**
+   - ตาราง `other_expenses`: category (ค่าห้อง/อุปกรณ์/ไฟฟ้า/การตลาด), amount, paid_at, voided ได้แบบ payments
+4. **รายงานภาพรวม (หน้า reports)**
+   - P&L รายเดือน: รายรับ (payments ไม่ voided) − ค่าตอบแทนครู net − เงินเดือน − อื่น ๆ = กำไรสุทธิ
+   - ต้นทุนต่อคอร์ส/ต่อครู (เทียบ revenue กับ payout ตาม teacher_id)
+   - หมายเหตุ: ตัวเลขภาษีเป็นการช่วยคำนวณ ไม่ใช่การยื่นแบบ — ให้นักบัญชีตรวจก่อนใช้งานจริง

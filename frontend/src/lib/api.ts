@@ -11,8 +11,11 @@ import type {
   PackagePlan,
   PackageStatus,
   PaginatedList,
+  PaymentListResult,
   PaymentMethod,
   PaymentRecord,
+  PayoutListResult,
+  TeacherPayout,
   ReportsAttendanceByTeacher,
   ReportsRevenuePoint,
   ReportsSummary,
@@ -45,6 +48,25 @@ export class ApiRequestError extends Error {
   }
 }
 
+async function parseApiResponse<T>(res: Response, path: string): Promise<ApiResponse<T>> {
+  const raw = await res.text();
+  try {
+    return JSON.parse(raw) as ApiResponse<T>;
+  } catch {
+    const status = res.status;
+    if (status === 404) {
+      throw new ApiRequestError(
+        `ไม่พบ endpoint ${path} บนเซิร์ฟเวอร์ — ตรวจสอบว่ากำลังรัน backend เวอร์ชันล่าสุด`,
+        status
+      );
+    }
+    throw new ApiRequestError(
+      `เซิร์ฟเวอร์ตอบกลับไม่ใช่ JSON สำหรับ ${path} (HTTP ${status})`,
+      status
+    );
+  }
+}
+
 async function apiRequest<T>(
   path: string,
   init?: RequestInit
@@ -58,7 +80,7 @@ async function apiRequest<T>(
     },
     cache: "no-store",
   });
-  const payload: ApiResponse<T> = await res.json();
+  const payload = await parseApiResponse<T>(res, path);
   if (!res.ok || !payload.success) {
     if (res.status === 401 && !path.startsWith("/api/auth/") && typeof window !== "undefined") {
       window.dispatchEvent(new Event("music-school:session-expired"));
@@ -558,7 +580,7 @@ export async function uploadLessonImage(
     body: formData,
   });
 
-  const payload: ApiResponse<UploadResult> = await res.json();
+  const payload = await parseApiResponse<UploadResult>(res, "/api/upload");
   if (!res.ok || !payload.success) {
     throw new Error(payload.error || `Upload failed with status ${res.status}`);
   }
@@ -599,14 +621,13 @@ export interface PaymentListQuery {
 
 /**
  * GET /api/payments.
- * NOTE: per the backend implementation, `total` in the payload is the SUM of
- * non-voided payment amounts matching the filter (not a row count), so the
- * billing page cannot do count-based pagination from this response.
+ * `total` is the SUM of non-voided amounts matching the filter, and
+ * `count` is the number of rows (voided included) for count-based pagination.
  */
 export async function fetchPayments(
   params?: PaymentListQuery
-): Promise<PaginatedList<PaymentRecord>> {
-  return apiRequest<PaginatedList<PaymentRecord>>(
+): Promise<PaymentListResult> {
+  return apiRequest<PaymentListResult>(
     `/api/payments${buildQueryString({ ...(params ?? {}) })}`
   );
 }
@@ -633,6 +654,65 @@ export async function voidPayment(id: string): Promise<void> {
   await apiRequest<unknown>(`/api/payments/${encodeURIComponent(id)}`, {
     method: "DELETE",
   });
+}
+
+// ---------------------------------------------------------------------------
+// Teacher payouts (ค่าตอบแทนอาจารย์ — ฝั่งรายจ่ายของกลุ่มการเงิน)
+// ---------------------------------------------------------------------------
+
+export interface PayoutListQuery {
+  teacher_id?: string;
+  status?: string;
+  from?: string; // YYYY-MM-DD
+  to?: string; // YYYY-MM-DD
+  page?: number;
+  limit?: number;
+}
+
+export async function fetchTeacherPayouts(
+  params?: PayoutListQuery
+): Promise<PayoutListResult> {
+  return apiRequest<PayoutListResult>(
+    `/api/teacher-payouts${buildQueryString({ ...(params ?? {}) })}`
+  );
+}
+
+export interface GeneratePayoutsPayload {
+  from: string; // YYYY-MM-DD
+  to: string; // YYYY-MM-DD
+  default_rate: number;
+}
+
+export async function generateTeacherPayouts(
+  data: GeneratePayoutsPayload
+): Promise<TeacherPayout[]> {
+  return apiRequest<TeacherPayout[]>("/api/teacher-payouts/generate", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export interface UpdatePayoutPayload {
+  rate_per_session?: number;
+  note?: string;
+  mark_paid?: boolean;
+}
+
+export async function updateTeacherPayout(
+  id: string,
+  data: UpdatePayoutPayload
+): Promise<TeacherPayout> {
+  return apiRequest<TeacherPayout>(
+    `/api/teacher-payouts/${encodeURIComponent(id)}`,
+    { method: "PATCH", body: JSON.stringify(data) }
+  );
+}
+
+export async function voidTeacherPayout(id: string): Promise<TeacherPayout> {
+  return apiRequest<TeacherPayout>(
+    `/api/teacher-payouts/${encodeURIComponent(id)}`,
+    { method: "DELETE" }
+  );
 }
 
 // ---------------------------------------------------------------------------

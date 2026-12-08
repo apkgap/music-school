@@ -270,6 +270,38 @@ export interface PaginatedList<T> {
   total: number;
 }
 
+export interface PaymentListResult {
+  items: PaymentRecord[];
+  total: number; // sum of non-voided amounts matching the filter (THB)
+  count: number; // total rows matching the filter, voided included
+}
+
+export type PayoutStatus = "pending" | "paid" | "voided";
+
+export interface TeacherPayout {
+  id: string;
+  teacher_id: string;
+  teacher_name: string;
+  period_from: string; // YYYY-MM-DD
+  period_to: string; // YYYY-MM-DD
+  sessions_count: number;
+  rate_per_session: number;
+  amount: number;
+  status: PayoutStatus;
+  paid_at?: string | null;
+  note?: string | null;
+  recorded_by?: string | null;
+  recorded_by_name?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PayoutListResult {
+  items: TeacherPayout[];
+  total: number; // sum of non-voided amounts (THB)
+  count: number; // total rows matching the filter
+}
+
 export interface Holiday {
   id: string;
   holiday_date: string; // YYYY-MM-DD

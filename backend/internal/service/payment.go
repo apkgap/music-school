@@ -84,7 +84,11 @@ func (s *PaymentService) List(ctx context.Context, studentID, packageID, from, t
 	if err != nil {
 		return model.PaymentList{}, fmt.Errorf("sum payments: %w", err)
 	}
-	return model.PaymentList{Items: items, Total: total}, nil
+	count, err := s.repo.CountAll(ctx, filter)
+	if err != nil {
+		return model.PaymentList{}, fmt.Errorf("count payments: %w", err)
+	}
+	return model.PaymentList{Items: items, Total: total, Count: count}, nil
 }
 
 // Create records a new payment for a student and writes an audit entry.

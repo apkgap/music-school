@@ -39,8 +39,10 @@ type PaymentListFilter struct {
 	Limit     int
 }
 
-// PaymentList is the paginated payments payload; Total sums non-voided payments.
+// PaymentList is the paginated payments payload; Total sums non-voided
+// payments and Count is every row matching the filter (voided included).
 type PaymentList struct {
 	Items []Payment `json:"items"`
 	Total float64   `json:"total"`
+	Count int64     `json:"count"`
 }

@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import PaymentFormModal from "@/components/billing/PaymentFormModal";
+import TeacherPayoutSection from "@/components/billing/TeacherPayoutSection";
 import PageSkeleton from "@/components/PageSkeleton";
+import Pagination from "@/components/Pagination";
 import StatusBadge from "@/components/StatusBadge";
 import DatePicker from "@/components/ui/DatePicker";
 import SearchableSelect from "@/components/ui/SearchableSelect";
@@ -25,10 +27,11 @@ import {
   createPayment,
   fetchPayments,
   fetchStudents,
+  fetchTeachers,
   voidPayment,
   type CreatePaymentPayload,
 } from "@/lib/api";
-import type { PaginatedList, PaymentMethod, PaymentRecord, User } from "@/types/models";
+import type { PaymentListResult, PaymentMethod, PaymentRecord, User } from "@/types/models";
 
 const thaiDate = new Intl.DateTimeFormat("th-TH", {
   day: "numeric",
@@ -62,8 +65,10 @@ export default function BillingPage() {
     pageSize: 12,
   });
 
-  const [payments, setPayments] = useState<PaginatedList<PaymentRecord> | null>(null);
+  const [payments, setPayments] = useState<PaymentListResult | null>(null);
   const [students, setStudents] = useState<User[]>([]);
+  const [teachers, setTeachers] = useState<User[]>([]);
+  const [activeTab, setActiveTab] = useState<"income" | "payout">("income");
   const [loading, setLoading] = useState(true);
   const [listError, setListError] = useState<string | null>(null);
 
@@ -90,6 +95,9 @@ export default function BillingPage() {
     void fetchStudents()
       .then(setStudents)
       .catch(() => setStudents([]));
+    void fetchTeachers()
+      .then(setTeachers)
+      .catch(() => setTeachers([]));
   }, []);
 
   const loadPayments = useCallback(async () => {
@@ -170,10 +178,9 @@ export default function BillingPage() {
   };
 
   const items = payments?.items ?? [];
-  // Backend returns `total` as the SUM of non-voided amounts for the filter,
-  // not a row count — so we show it as money and paginate with prev/next only.
+  // `total` is the sum of non-voided amounts for the filter; `count` is the
+  // full row count so the shared Pagination can compute real page totals.
   const filteredAmount = payments?.total ?? 0;
-  const hasMorePages = items.length >= pageSize;
 
   if (loading && payments === null) {
     return <PageSkeleton variant="cards" />;
@@ -203,13 +210,15 @@ export default function BillingPage() {
             >
               การเงิน
             </h1>
-            <Badge
-              id="music-school-billing-count"
-              variant="success"
-              className="music-school-billing__count"
-            >
-              {items.length} รายการ
-            </Badge>
+            {activeTab === "income" && (
+              <Badge
+                id="music-school-billing-count"
+                variant="success"
+                className="music-school-billing__count"
+              >
+                {items.length} รายการ
+              </Badge>
+            )}
           </div>
           <p
             id="music-school-billing-subtitle"
@@ -219,7 +228,7 @@ export default function BillingPage() {
           </p>
         </div>
 
-        {canCreate && (
+        {activeTab === "income" && canCreate && (
           <Button
             id="music-school-billing-add-btn"
             type="button"
@@ -236,6 +245,58 @@ export default function BillingPage() {
         )}
       </div>
 
+      {/* Income / payout tabs */}
+      <div
+        id="music-school-billing-tabs"
+        className="music-school-billing__tabs inline-flex items-center gap-1 rounded-xl border border-[#1e2028] bg-[#111217] p-1"
+      >
+        <button
+          id="music-school-billing-tab-income"
+          type="button"
+          onClick={() => setActiveTab("income")}
+          aria-current={activeTab === "income" ? "true" : undefined}
+          className={`music-school-billing__tab inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs lg:text-sm font-normal transition ${
+            activeTab === "income"
+              ? "bg-[#1b84ff] text-white"
+              : "text-[#9a9cae] hover:text-[#f5f5f5]"
+          }`}
+        >
+          <i
+            id="music-school-billing-tab-income-icon"
+            className="music-school-billing__tab-icon ri-arrow-down-circle-line text-base"
+            aria-hidden="true"
+          />
+          เงินเข้า (นักเรียน)
+        </button>
+        <button
+          id="music-school-billing-tab-payout"
+          type="button"
+          onClick={() => setActiveTab("payout")}
+          aria-current={activeTab === "payout" ? "true" : undefined}
+          className={`music-school-billing__tab-2 inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs lg:text-sm font-normal transition ${
+            activeTab === "payout"
+              ? "bg-[#1b84ff] text-white"
+              : "text-[#9a9cae] hover:text-[#f5f5f5]"
+          }`}
+        >
+          <i
+            id="music-school-billing-tab-payout-icon"
+            className="music-school-billing__tab-icon-2 ri-arrow-up-circle-line text-base"
+            aria-hidden="true"
+          />
+          ค่าตอบแทน (ครู)
+        </button>
+      </div>
+
+      {activeTab === "payout" && (
+        <TeacherPayoutSection
+          teachers={teachers}
+          canManage={user?.role === "admin"}
+        />
+      )}
+
+      {activeTab === "income" && (
+        <>
       {/* Filters */}
       <div
         id="music-school-billing-filters"
@@ -523,104 +584,39 @@ export default function BillingPage() {
         </div>
       )}
 
-      {/* Footer: filtered amount total + lightweight page controls */}
+      {/* Footer: filtered amount total + shared full pagination */}
       {payments !== null && items.length > 0 && (
         <div
           id="music-school-billing-footer"
-          className="music-school-billing__footer flex flex-col items-center justify-between gap-3 rounded-xl border border-[#1e2028] bg-[#111217] px-4 py-3 sm:flex-row"
+          className="music-school-billing__footer space-y-3"
         >
-          <div
-            id="music-school-billing-footer-summary"
-            className="music-school-billing__footer-summary flex flex-wrap items-center gap-3 text-xs lg:text-sm text-[#9a9cae]"
+          <p
+            id="music-school-billing-footer-total"
+            className="music-school-billing__footer-total text-xs lg:text-sm text-[#9a9cae]"
           >
-            <p
-              id="music-school-billing-footer-total"
-              className="music-school-billing__footer-total"
-            >
-              ยอดชำระรวม (ไม่นับรายการยกเลิก):{" "}
-              <span
-                id="music-school-billing-footer-total-value"
-                className="music-school-billing__footer-total-value font-normal text-[#17c653]"
-              >
-                {amountLabel(filteredAmount)}
-              </span>
-            </p>
-            <label
-              id="music-school-billing-footer-size-label"
-              htmlFor="music-school-billing-page-size"
-              className="music-school-billing__footer-size inline-flex items-center gap-1.5"
-            >
-              <span
-                id="music-school-billing-footer-size-text"
-                className="music-school-billing__footer-size-text text-[#6b6e7f]"
-              >
-                ต่อหน้า
-              </span>
-              <select
-                id="music-school-billing-page-size"
-                value={pageSize}
-                onChange={(e) => {
-                  setPageSize(Number(e.target.value));
-                  setCurrentPage(1);
-                }}
-                className="music-school-billing__page-size rounded-lg border border-[#1e2028] bg-[#16181f] px-2 py-1 font-normal text-[#f5f5f5] focus:border-[#1b84ff] focus:outline-none"
-              >
-                {[6, 12, 24].map((size, _idx) => (
-                  <option
-                    key={size}
-                    id={`music-school-billing-page-size-option-${_idx}`}
-                    className="music-school-billing__page-size-option"
-                    value={size}
-                  >
-                    {size}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
-
-          <div
-            id="music-school-billing-pagination"
-            className="music-school-billing__pagination flex items-center gap-1"
-          >
-            <button
-              id="music-school-billing-pagination-prev"
-              type="button"
-              disabled={currentPage <= 1 || loading}
-              onClick={() => setCurrentPage((prev) => Math.max(1, prev - 1))}
-              aria-label="หน้าก่อนหน้า"
-              className="music-school-billing__pagination-btn inline-flex h-8 items-center gap-1 rounded-lg border border-[#1e2028] bg-[#16181f] px-3 text-xs text-[#9a9cae] transition hover:text-[#f5f5f5] disabled:cursor-not-allowed disabled:opacity-40 lg:text-sm"
-            >
-              <i
-                id="music-school-billing-pagination-prev-icon"
-                className="music-school-billing__pagination-icon ri-arrow-left-s-line text-base"
-                aria-hidden="true"
-              />
-              ก่อนหน้า
-            </button>
+            ยอดชำระรวม (ไม่นับรายการยกเลิก):{" "}
             <span
-              id="music-school-billing-pagination-page"
-              className="music-school-billing__pagination-page min-w-14 text-center text-xs text-[#f5f5f5] lg:text-sm"
+              id="music-school-billing-footer-total-value"
+              className="music-school-billing__footer-total-value font-normal text-[#17c653]"
             >
-              หน้า {currentPage}
+              {amountLabel(filteredAmount)}
             </span>
-            <button
-              id="music-school-billing-pagination-next"
-              type="button"
-              disabled={!hasMorePages || loading}
-              onClick={() => setCurrentPage((prev) => prev + 1)}
-              aria-label="หน้าถัดไป"
-              className="music-school-billing__pagination-btn-2 inline-flex h-8 items-center gap-1 rounded-lg border border-[#1e2028] bg-[#16181f] px-3 text-xs text-[#9a9cae] transition hover:text-[#f5f5f5] disabled:cursor-not-allowed disabled:opacity-40 lg:text-sm"
-            >
-              ถัดไป
-              <i
-                id="music-school-billing-pagination-next-icon"
-                className="music-school-billing__pagination-icon-2 ri-arrow-right-s-line text-base"
-                aria-hidden="true"
-              />
-            </button>
-          </div>
+          </p>
+          <Pagination
+            idPrefix="music-school-billing"
+            currentPage={currentPage}
+            totalItems={payments.count}
+            pageSize={pageSize}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setCurrentPage(1);
+            }}
+          />
         </div>
+      )}
+
+      </>
       )}
 
       <PaymentFormModal
