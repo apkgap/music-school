@@ -2,11 +2,20 @@ import type { ApiResponse, HealthData, UploadResult } from "@/types/api";
 import type {
   AttendanceLog,
   AttendanceStatus,
+  AuditLogEntry,
   Branch,
   Course,
   CourseLevel,
+  Holiday,
   LessonLog,
   PackagePlan,
+  PackageStatus,
+  PaginatedList,
+  PaymentMethod,
+  PaymentRecord,
+  ReportsAttendanceByTeacher,
+  ReportsRevenuePoint,
+  ReportsSummary,
   Room,
   Schedule,
   ScheduleEnrollment,
@@ -409,11 +418,12 @@ export async function fetchLessonLogs(): Promise<LessonLog[]> {
 
 export async function loginWithPassword(
   identifier: string,
-  password: string
+  password: string,
+  remember = true
 ): Promise<{ user: User; token: string }> {
   return apiRequest<{ user: User; token: string }>("/api/auth/login", {
     method: "POST",
-    body: JSON.stringify({ identifier, password }),
+    body: JSON.stringify({ identifier, password, remember }),
   });
 }
 
@@ -553,4 +563,305 @@ export async function uploadLessonImage(
     throw new Error(payload.error || `Upload failed with status ${res.status}`);
   }
   return payload;
+}
+
+// ---------------------------------------------------------------------------
+// Query-string helper for the newer endpoints (payments / reports / audit)
+// ---------------------------------------------------------------------------
+
+function buildQueryString(
+  params: Record<string, string | number | boolean | undefined | null>
+): string {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value === undefined || value === null) continue;
+    const text = String(value).trim();
+    if (!text) continue;
+    search.set(key, text);
+  }
+  const qs = search.toString();
+  return qs ? `?${qs}` : "";
+}
+
+// ---------------------------------------------------------------------------
+// Billing (payments)
+// ---------------------------------------------------------------------------
+
+export interface PaymentListQuery {
+  student_id?: string;
+  package_id?: string;
+  from?: string; // YYYY-MM-DD
+  to?: string; // YYYY-MM-DD
+  q?: string;
+  page?: number;
+  limit?: number;
+}
+
+/**
+ * GET /api/payments.
+ * NOTE: per the backend implementation, `total` in the payload is the SUM of
+ * non-voided payment amounts matching the filter (not a row count), so the
+ * billing page cannot do count-based pagination from this response.
+ */
+export async function fetchPayments(
+  params?: PaymentListQuery
+): Promise<PaginatedList<PaymentRecord>> {
+  return apiRequest<PaginatedList<PaymentRecord>>(
+    `/api/payments${buildQueryString({ ...(params ?? {}) })}`
+  );
+}
+
+export interface CreatePaymentPayload {
+  student_id: string;
+  package_id?: string;
+  amount: number;
+  method: PaymentMethod;
+  description?: string;
+  paid_at?: string; // YYYY-MM-DD
+}
+
+export async function createPayment(
+  data: CreatePaymentPayload
+): Promise<PaymentRecord> {
+  return apiRequest<PaymentRecord>("/api/payments", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function voidPayment(id: string): Promise<void> {
+  await apiRequest<unknown>(`/api/payments/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Packages (update / void / list per student)
+// ---------------------------------------------------------------------------
+
+export async function fetchPackages(params?: {
+  student_id?: string;
+}): Promise<StudentPackage[]> {
+  return apiRequest<StudentPackage[]>(
+    `/api/packages${buildQueryString({ ...(params ?? {}) })}`
+  );
+}
+
+export interface UpdatePackagePayload {
+  total_sessions?: number;
+  remaining_sessions?: number;
+  expires_at?: string; // YYYY-MM-DD
+  status?: PackageStatus;
+}
+
+export async function updatePackage(
+  id: string,
+  data: UpdatePackagePayload
+): Promise<StudentPackage> {
+  return apiRequest<StudentPackage>(`/api/packages/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function deletePackage(id: string): Promise<void> {
+  await apiRequest<unknown>(`/api/packages/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Holidays
+// ---------------------------------------------------------------------------
+
+export async function fetchHolidays(params?: {
+  from?: string; // YYYY-MM-DD
+  to?: string; // YYYY-MM-DD
+}): Promise<Holiday[]> {
+  return apiRequest<Holiday[]>(
+    `/api/holidays${buildQueryString({ ...(params ?? {}) })}`
+  );
+}
+
+export interface HolidayPayload {
+  holiday_date: string; // YYYY-MM-DD
+  name: string;
+  note?: string;
+}
+
+export async function createHoliday(data: HolidayPayload): Promise<Holiday> {
+  return apiRequest<Holiday>("/api/holidays", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function updateHoliday(
+  id: string,
+  data: HolidayPayload
+): Promise<Holiday> {
+  return apiRequest<Holiday>(`/api/holidays/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function deleteHoliday(id: string): Promise<void> {
+  await apiRequest<unknown>(`/api/holidays/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Reports
+// ---------------------------------------------------------------------------
+
+export async function fetchReportsSummary(
+  from: string,
+  to: string
+): Promise<ReportsSummary> {
+  return apiRequest<ReportsSummary>(
+    `/api/reports/summary${buildQueryString({ from, to })}`
+  );
+}
+
+export async function fetchReportsRevenue(
+  from: string,
+  to: string
+): Promise<{ items: ReportsRevenuePoint[] }> {
+  return apiRequest<{ items: ReportsRevenuePoint[] }>(
+    `/api/reports/revenue${buildQueryString({ from, to })}`
+  );
+}
+
+export async function fetchReportsAttendance(
+  from: string,
+  to: string
+): Promise<{ items: ReportsAttendanceByTeacher[] }> {
+  return apiRequest<{ items: ReportsAttendanceByTeacher[] }>(
+    `/api/reports/attendance${buildQueryString({ from, to })}`
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Audit logs (admin)
+// ---------------------------------------------------------------------------
+
+export interface AuditLogQuery {
+  entity?: string;
+  actor?: string;
+  from?: string; // YYYY-MM-DD
+  to?: string; // YYYY-MM-DD
+  page?: number;
+  limit?: number;
+}
+
+export async function fetchAuditLogs(
+  params?: AuditLogQuery
+): Promise<PaginatedList<AuditLogEntry>> {
+  return apiRequest<PaginatedList<AuditLogEntry>>(
+    `/api/audit-logs${buildQueryString({ ...(params ?? {}) })}`
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Lesson log edit + attendance amendment
+// ---------------------------------------------------------------------------
+
+export interface LessonLogPayload {
+  schedule_id: string;
+  teacher_id: string;
+  student_id: string;
+  topic: string;
+  summary?: string;
+  homework?: string;
+  practice_minutes?: number;
+  image_path?: string;
+  image_size_bytes?: number;
+}
+
+/**
+ * PUT /api/lesson-logs/{id}. The backend treats schedule/teacher/student
+ * bindings as immutable after creation, so only content fields are sent.
+ */
+export type UpdateLessonLogPayload = Omit<
+  LessonLogPayload,
+  "schedule_id" | "teacher_id" | "student_id"
+>;
+
+export async function updateLessonLog(
+  id: string,
+  data: UpdateLessonLogPayload
+): Promise<LessonLog> {
+  return apiRequest<LessonLog>(`/api/lesson-logs/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function updateAttendanceStatus(
+  id: string,
+  data: { status: AttendanceStatus; remarks?: string }
+): Promise<AttendanceLog> {
+  return apiRequest<AttendanceLog>(`/api/attendance/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify(data),
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Password management
+// ---------------------------------------------------------------------------
+
+export interface ForgotPasswordResult {
+  reset_token?: string;
+}
+
+export async function requestPasswordReset(
+  email: string
+): Promise<ForgotPasswordResult> {
+  const data = await apiRequest<ForgotPasswordResult | null>(
+    "/api/auth/forgot-password",
+    {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    }
+  );
+  return data ?? {};
+}
+
+export async function completePasswordReset(
+  token: string,
+  newPassword: string
+): Promise<void> {
+  await apiRequest<unknown>("/api/auth/reset-password", {
+    method: "POST",
+    body: JSON.stringify({ token, new_password: newPassword }),
+  });
+}
+
+export async function changePassword(
+  currentPassword: string,
+  newPassword: string
+): Promise<void> {
+  await apiRequest<unknown>("/api/auth/change-password", {
+    method: "POST",
+    body: JSON.stringify({
+      current_password: currentPassword,
+      new_password: newPassword,
+    }),
+  });
+}
+
+export async function resetUserPassword(
+  userId: string,
+  newPassword: string
+): Promise<void> {
+  await apiRequest<unknown>(
+    `/api/users/${encodeURIComponent(userId)}/password`,
+    {
+      method: "PUT",
+      body: JSON.stringify({ new_password: newPassword }),
+    }
+  );
 }

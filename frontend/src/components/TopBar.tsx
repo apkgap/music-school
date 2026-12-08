@@ -52,6 +52,15 @@ function getBreadcrumb(pathname: string): { section: string; page: string } {
   if (pathname.startsWith("/lesson-logs")) {
     return { section: "Operations", page: "บันทึกผลการเรียน" };
   }
+  if (pathname.startsWith("/billing")) {
+    return { section: "Finance", page: "การเงิน" };
+  }
+  if (pathname.startsWith("/reports")) {
+    return { section: "Finance", page: "รายงาน" };
+  }
+  if (pathname.startsWith("/settings")) {
+    return { section: "Music School", page: "ตั้งค่า" };
+  }
   if (pathname.startsWith("/test-upload")) {
     return { section: "Dev", page: "Upload WebP" };
   }

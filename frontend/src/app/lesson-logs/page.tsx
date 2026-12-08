@@ -30,6 +30,7 @@ import {
   fetchStudents,
   fetchTeachers,
   getApiBaseUrl,
+  updateLessonLog,
 } from "@/lib/api";
 import type { LessonLog, User } from "@/types/models";
 
@@ -58,6 +59,7 @@ export default function LessonLogsPage() {
   const [teachers, setTeachers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [open, setOpen] = useState(false);
+  const [editingLog, setEditingLog] = useState<LessonLog | null>(null);
   const [previewLog, setPreviewLog] = useState<LessonLog | null>(null);
 
   const loadLessonLogData = useCallback(async () => {
@@ -211,9 +213,31 @@ export default function LessonLogsPage() {
     image_path?: string;
     image_size_bytes?: number;
   }) => {
-    await createLessonLog(data);
-    setCurrentPage(1);
+    if (editingLog) {
+      await updateLessonLog(editingLog.id, {
+        topic: data.topic,
+        summary: data.summary,
+        homework: data.homework,
+        practice_minutes: data.practice_minutes,
+        image_path: data.image_path,
+        image_size_bytes: data.image_size_bytes,
+      });
+    } else {
+      await createLessonLog(data);
+      setCurrentPage(1);
+    }
     await Promise.all([loadLessonLogData(), reload()]);
+  };
+
+  const openCreateModal = () => {
+    setEditingLog(null);
+    setOpen(true);
+  };
+
+  const openEditModal = (log: LessonLog) => {
+    setEditingLog(log);
+    setPreviewLog(null);
+    setOpen(true);
   };
 
   if (loading && logs.length === 0) {
@@ -266,7 +290,7 @@ export default function LessonLogsPage() {
         <Button
           id="music-school-lesson-logs-add-btn"
           type="button"
-          onClick={() => setOpen(true)}
+          onClick={openCreateModal}
           className="music-school-lesson-logs__add-btn gap-1.5"
         >
           <i
@@ -673,21 +697,41 @@ export default function LessonLogsPage() {
                       ? `รูป ${(log.image_size_bytes / 1024).toFixed(1)} KB`
                       : "ไม่มีรูปแนบ"}
                   </span>
-                  <Button
-                    id={`music-school-lesson-logs-card-view-${log.id}`}
-                    type="button"
-                    size="sm"
-                    variant="ghost"
-                    onClick={() => setPreviewLog(log)}
-                    className="music-school-lesson-logs__card-view h-7 px-2 text-xs text-[#1b84ff] lg:text-sm"
+                  <div
+                    id={`music-school-lesson-logs-card-actions-${log.id}`}
+                    className="music-school-lesson-logs__card-actions flex items-center gap-1.5"
                   >
-                    <i
-                      id={`music-school-lesson-logs-card-view-icon-${log.id}`}
-                      className="music-school-lesson-logs__card-view-icon ri-eye-line"
-                      aria-hidden="true"
-                    />
-                    ดูรายละเอียด
-                  </Button>
+                    <Button
+                      id={`music-school-lesson-log-card-edit-${log.id}`}
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => openEditModal(log)}
+                      className="music-school-lesson-logs__card-edit h-7 gap-1 bg-[#64748b] px-2.5 text-xs text-white hover:bg-[#475569] hover:text-white lg:text-sm"
+                    >
+                      <i
+                        id={`music-school-lesson-logs-card-edit-icon-${log.id}`}
+                        className="music-school-lesson-logs__card-edit-icon ri-edit-line"
+                        aria-hidden="true"
+                      />
+                      แก้ไข
+                    </Button>
+                    <Button
+                      id={`music-school-lesson-logs-card-view-${log.id}`}
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => setPreviewLog(log)}
+                      className="music-school-lesson-logs__card-view h-7 px-2 text-xs text-[#1b84ff] lg:text-sm"
+                    >
+                      <i
+                        id={`music-school-lesson-logs-card-view-icon-${log.id}`}
+                        className="music-school-lesson-logs__card-view-icon ri-eye-line"
+                        aria-hidden="true"
+                      />
+                      ดูรายละเอียด
+                    </Button>
+                  </div>
                 </div>
               </Card>
             );
@@ -869,6 +913,20 @@ export default function LessonLogsPage() {
                       className="music-school-lesson-logs__cell whitespace-nowrap text-right"
                     >
                       <Button
+                        id={`music-school-lesson-log-row-edit-${log.id}`}
+                        type="button"
+                        size="sm"
+                        onClick={() => openEditModal(log)}
+                        className="music-school-lesson-logs__row-edit mr-1.5 h-7 gap-1 bg-[#64748b] px-2.5 text-xs text-white hover:bg-[#475569] lg:text-sm"
+                      >
+                        <i
+                          id={`music-school-lesson-log-row-edit-icon-${log.id}`}
+                          className="music-school-lesson-logs__row-edit-icon ri-edit-line"
+                          aria-hidden="true"
+                        />
+                        แก้ไข
+                      </Button>
+                      <Button
                         id={`music-school-lesson-log-row-view-${log.id}`}
                         type="button"
                         size="sm"
@@ -908,7 +966,11 @@ export default function LessonLogsPage() {
         schedules={schoolData.schedules}
         enrollments={schoolData.enrollments}
         students={students}
-        onClose={() => setOpen(false)}
+        editingLog={editingLog}
+        onClose={() => {
+          setOpen(false);
+          setEditingLog(null);
+        }}
         onSubmit={handleAddLog}
       />
 

@@ -247,3 +247,77 @@ export interface SpecialtyItem {
   created_at: string;
   updated_at: string;
 }
+
+export type PaymentMethod = "cash" | "transfer" | "card" | "other";
+
+export interface PaymentRecord {
+  id: string;
+  student_id: string;
+  student_name: string;
+  package_id?: string | null;
+  amount: number;
+  method: PaymentMethod;
+  status: string;
+  description?: string;
+  paid_at: string; // RFC3339
+  recorded_by: string;
+  recorded_by_name?: string;
+  voided_at?: string | null;
+}
+
+export interface PaginatedList<T> {
+  items: T[];
+  total: number;
+}
+
+export interface Holiday {
+  id: string;
+  holiday_date: string; // YYYY-MM-DD
+  name: string;
+  note?: string;
+}
+
+export interface ReportsSummary {
+  revenue_total: number;
+  payments_count: number;
+  attendance: {
+    present: number;
+    absent: number;
+    late: number;
+    excused: number;
+  };
+  schedules: {
+    completed: number;
+    cancelled: number;
+    upcoming: number;
+  };
+  active_packages: number;
+  expiring_packages: number;
+  new_students: number;
+}
+
+export interface ReportsRevenuePoint {
+  month: string; // YYYY-MM
+  total: number;
+}
+
+export interface ReportsAttendanceByTeacher {
+  teacher_id: string;
+  teacher_name: string;
+  present: number;
+  absent: number;
+  late: number;
+  excused: number;
+}
+
+export interface AuditLogEntry {
+  id: string;
+  actor_id?: string;
+  actor_name?: string;
+  action: string;
+  entity: string;
+  entity_id?: string;
+  // Backend serialises detail as raw JSON (usually an object); older rows may hold plain text.
+  detail?: unknown;
+  created_at: string; // RFC3339
+}

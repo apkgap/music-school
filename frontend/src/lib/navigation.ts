@@ -1,13 +1,16 @@
+import type { UserRole } from "@/types/models";
+
 interface NavItem {
   label: string;
   href: string;
   icon: string;
   badge?: string;
+  roles?: UserRole[];
   children?: NavItem[];
 }
 
 interface NavGroup {
-  id: "DASHBOARD" | "MANAGEMENT" | "SCHOOL_INFO" | "OPERATIONS" | "DEV";
+  id: "DASHBOARD" | "MANAGEMENT" | "SCHOOL_INFO" | "OPERATIONS" | "FINANCE" | "DEV";
   title: string;
   items: NavItem[];
 }
@@ -62,6 +65,25 @@ export const NAV_GROUPS: NavGroup[] = [
     items: [
       { label: "ตารางเรียน", href: "/schedules", icon: "ri-calendar-schedule-line" },
       { label: "บันทึกผลการเรียน", href: "/lesson-logs", icon: "ri-file-list-3-line" },
+    ],
+  },
+  {
+    id: "FINANCE",
+    title: "การเงินและการรายงาน",
+    items: [
+      {
+        label: "การเงิน",
+        href: "/billing",
+        icon: "ri-bank-card-line",
+        roles: ["admin", "teacher"],
+      },
+      {
+        label: "รายงาน",
+        href: "/reports",
+        icon: "ri-bar-chart-2-line",
+        roles: ["admin", "teacher"],
+      },
+      { label: "ตั้งค่า", href: "/settings", icon: "ri-settings-3-line" },
     ],
   },
   {

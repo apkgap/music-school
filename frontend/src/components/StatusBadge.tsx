@@ -60,6 +60,16 @@ const STYLE_MAP: Record<
     label: "ลา",
     className: "border-transparent bg-[#9a9cae]/15 text-[#9a9cae]",
   },
+  paid: {
+    label: "ชำระเงินแล้ว",
+    className: "border-transparent bg-[#17c653]/15 text-[#17c653]",
+    iconClass: "ri-check-line",
+  },
+  voided: {
+    label: "ยกเลิกแล้ว",
+    className: "border-transparent bg-[#f8285a]/15 text-[#f8285a]",
+    iconClass: "ri-forbid-line",
+  },
   admin: {
     label: "Admin",
     className: "border-transparent bg-[#a855f7]/15 text-[#c084fc]",

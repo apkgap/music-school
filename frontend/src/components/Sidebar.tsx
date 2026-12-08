@@ -28,6 +28,7 @@ export default function Sidebar({ mobileOpen = false, onClose, currentUser, onLo
     MANAGEMENT: true,
     SCHOOL_INFO: true,
     OPERATIONS: true,
+    FINANCE: true,
     DEV: true,
   });
 
@@ -113,6 +114,11 @@ export default function Sidebar({ mobileOpen = false, onClose, currentUser, onLo
             {NAV_GROUPS.map((group, _idx) => {
               const isOpen = openGroups[group.id] ?? true;
               const groupSlug = group.id.toLowerCase();
+              const visibleItems = group.items.filter(
+                (navItem) =>
+                  !navItem.roles || navItem.roles.includes(currentUser.role)
+              );
+              if (visibleItems.length === 0) return null;
 
               return (
                 <div
@@ -141,14 +147,16 @@ export default function Sidebar({ mobileOpen = false, onClose, currentUser, onLo
                       id={`music-school-sidebar-group-items-${groupSlug}`}
                       className="music-school-sidebar__items space-y-0.5"
                     >
-                      {group.items.map((item, _idx1) => {
-                        const hasChildren =
-                          "children" in item &&
-                          Array.isArray(item.children) &&
-                          item.children.length > 0;
+                      {visibleItems.map((item, _idx1) => {
+                        const visibleChildren = (item.children ?? []).filter(
+                          (child) =>
+                            !child.roles ||
+                            child.roles.includes(currentUser.role)
+                        );
+                        const hasChildren = visibleChildren.length > 0;
                         const isChildActive =
                           hasChildren &&
-                          item.children!.some((ch) =>
+                          visibleChildren.some((ch) =>
                             pathname.startsWith(ch.href)
                           );
                         const isActive =
@@ -223,7 +231,7 @@ export default function Sidebar({ mobileOpen = false, onClose, currentUser, onLo
                                 id={`music-school-sidebar-subitems-${itemSlug}`}
                                 className="music-school-sidebar__box-3 ml-4 space-y-0.5 border-l border-[#1e2028] pl-2.5"
                               >
-                                {item.children!.map((child, _idx2) => {
+                                {visibleChildren.map((child, _idx2) => {
                                   const childActive = pathname.startsWith(
                                     child.href
                                   );

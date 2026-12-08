@@ -7,13 +7,21 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import type { Schedule, ScheduleEnrollment, User } from "@/types/models";
+import { getApiBaseUrl } from "@/lib/api";
+import type {
+  LessonLog,
+  Schedule,
+  ScheduleEnrollment,
+  User,
+} from "@/types/models";
 
 interface LessonLogFormModalProps {
   open: boolean;
   schedules: Schedule[];
   enrollments?: ScheduleEnrollment[];
   students: User[];
+  /** When set, the modal works in edit mode and seeds every field from this log. */
+  editingLog?: LessonLog | null;
   onClose: () => void;
   onSubmit: (data: {
     schedule_id: string;
@@ -31,11 +39,23 @@ interface LessonLogFormModalProps {
 const INPUT_CLASS =
   "mt-1.5 w-full rounded-lg bg-[#16181f] px-3 py-2 text-xs lg:text-sm text-[#f5f5f5] placeholder:text-[#6b6e7f] focus:outline-none focus:ring-1 focus:ring-[#1b84ff]";
 
+function resolveImageUrl(path: string): string {
+  if (
+    path.startsWith("http") ||
+    path.startsWith("/") ||
+    path.startsWith("blob:")
+  ) {
+    return path;
+  }
+  return `${getApiBaseUrl()}/uploads/${path}`;
+}
+
 export default function LessonLogFormModal({
   open,
   schedules,
   enrollments = [],
   students,
+  editingLog = null,
   onClose,
   onSubmit,
 }: LessonLogFormModalProps) {
@@ -63,14 +83,14 @@ export default function LessonLogFormModal({
   }, [enrollments, scheduleId, students]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || editingLog) return;
     if (schedules.length > 0 && !schedules.some((s) => s.id === scheduleId)) {
       setScheduleId(schedules[0].id);
     }
-  }, [open, schedules, scheduleId]);
+  }, [open, schedules, scheduleId, editingLog]);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open || editingLog) return;
     if (enrolledStudents.length > 0) {
       if (!enrolledStudents.some((st) => st.id === studentId)) {
         setStudentId(enrolledStudents[0].id);
@@ -78,16 +98,36 @@ export default function LessonLogFormModal({
     } else if (!students.some((st) => st.id === studentId)) {
       setStudentId(students[0]?.id ?? "");
     }
-  }, [open, scheduleId, enrolledStudents, students, studentId]);
+  }, [open, scheduleId, enrolledStudents, students, studentId, editingLog]);
 
   useEffect(() => {
     if (!open) return;
     setSubmitError(null);
     setSubmitting(false);
+    if (editingLog) {
+      setScheduleId(editingLog.schedule_id);
+      setStudentId(editingLog.student_id);
+      setTopic(editingLog.topic);
+      setSummary(editingLog.summary ?? "");
+      setHomework(editingLog.homework ?? "");
+      setPracticeMinutes(editingLog.practice_minutes ?? 20);
+      setImageUrl(editingLog.image_path);
+      setImageSize(editingLog.image_size_bytes);
+      return;
+    }
+    setTopic("");
+    setSummary("");
+    setHomework("");
+    setPracticeMinutes(20);
+    setImageUrl(undefined);
+    setImageSize(undefined);
     if (schedules.length > 0 && !schedules.some((s) => s.id === scheduleId)) {
       setScheduleId(schedules[0].id);
     }
-  }, [open, schedules, scheduleId]);
+    // scheduleId intentionally not in deps: in edit mode a manual schedule
+    // change must not re-seed the whole form back to the stored log.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, editingLog, schedules]);
 
   const handleScheduleChange = (nextScheduleId: string) => {
     setScheduleId(nextScheduleId);
@@ -102,14 +142,19 @@ export default function LessonLogFormModal({
     const sch = schedules.find((s) => s.id === scheduleId);
     const resolvedStudentId =
       studentId || enrolledStudents[0]?.id || students[0]?.id || "";
-    if (!sch || !resolvedStudentId || !topic.trim() || submitting) return;
+    if (!resolvedStudentId || !topic.trim() || submitting) return;
+    if (!sch && !editingLog) return;
+    if (!sch && editingLog) {
+      setSubmitError("ไม่พบคาบเรียนของบันทึกนี้ในตารางเรียนปัจจุบัน");
+      return;
+    }
     setSubmitting(true);
     setSubmitError(null);
     try {
       await onSubmit({
-        schedule_id: sch.id,
+        schedule_id: scheduleId || editingLog?.schedule_id || "",
         student_id: resolvedStudentId,
-        teacher_id: sch.teacher_id,
+        teacher_id: sch?.teacher_id ?? editingLog?.teacher_id ?? "",
         topic: topic.trim(),
         summary: summary.trim(),
         homework: homework.trim(),
@@ -132,11 +177,27 @@ export default function LessonLogFormModal({
     }
   };
 
-  const selectableStudents =
-    enrolledStudents.length > 0 ? enrolledStudents : students;
+  const selectableStudents = useMemo(() => {
+    const base =
+      enrolledStudents.length > 0 ? enrolledStudents : students;
+    if (
+      editingLog &&
+      !base.some((st) => st.id === editingLog.student_id)
+    ) {
+      const editedStudent = students.find(
+        (st) => st.id === editingLog.student_id
+      );
+      if (editedStudent) return [editedStudent, ...base];
+    }
+    return base;
+  }, [enrolledStudents, students, editingLog]);
 
   return (
-    <Modal open={open} onClose={onClose} title="บันทึกผลการเรียน">
+    <Modal
+      open={open}
+      onClose={onClose}
+      title={editingLog ? "แก้ไขบันทึกผลการเรียน" : "บันทึกผลการเรียน"}
+    >
       <form
         id="music-school-lesson-log-form"
         onSubmit={handleSubmit}
@@ -145,6 +206,15 @@ export default function LessonLogFormModal({
         {submitError && (
           <div id="music-school-lesson-log-form-box" className="music-school-lesson-log-form__box rounded-lg bg-[#f8285a]/10 px-3 py-2 text-xs lg:text-sm text-[#f8285a]">
             {submitError}
+          </div>
+        )}
+        {editingLog && (
+          <div
+            id="music-school-lesson-log-form-locked-note"
+            className="music-school-lesson-log-form__locked-note rounded-lg bg-[#1b84ff]/10 px-3 py-2 text-xs lg:text-sm text-[#1b84ff]"
+          >
+            กำลังแก้ไขบันทึก — คาบเรียนและนักเรียนผูกกับบันทึกเดิม แก้ไขได้เฉพาะหัวข้อ
+            สรุป การบ้าน เวลาซ้อม และรูปภาพ
           </div>
         )}
         <div
@@ -162,6 +232,7 @@ export default function LessonLogFormModal({
             id="music-school-lesson-log-schedule-select"
             value={scheduleId}
             onChange={(e) => handleScheduleChange(e.target.value)}
+            disabled={Boolean(editingLog)}
             required
             className={`music-school-lesson-log-form__select ${INPUT_CLASS}`}
           >
@@ -211,7 +282,8 @@ export default function LessonLogFormModal({
               )}
           </label>
           {enrolledStudents.length === 1 &&
-          selectedSchedule?.class_type === "private" ? (
+          selectedSchedule?.class_type === "private" &&
+          !editingLog ? (
             <div
               id="music-school-lesson-log-student-readonly"
               className="music-school-lesson-log-form__readonly mt-1.5 flex items-center justify-between rounded-lg bg-[#16181f] px-3 py-2 text-xs lg:text-sm text-[#f5f5f5]"
@@ -226,6 +298,7 @@ export default function LessonLogFormModal({
               id="music-school-lesson-log-student-select"
               value={studentId}
               onChange={(e) => setStudentId(e.target.value)}
+              disabled={Boolean(editingLog)}
               required
               className={`music-school-lesson-log-form__select ${INPUT_CLASS}`}
             >
@@ -344,6 +417,11 @@ export default function LessonLogFormModal({
             แนบรูปภาพประกอบ (.webp ~50KB)
           </label>
           <ImageUploader
+            value={
+              editingLog?.image_path
+                ? resolveImageUrl(editingLog.image_path)
+                : undefined
+            }
             onChange={({ url, relativePath, sizeBytes }) => {
               setImageUrl(relativePath || url);
               setImageSize(sizeBytes);
@@ -371,7 +449,11 @@ export default function LessonLogFormModal({
             className="music-school-lesson-log-form__submit-btn"
           >
             <i id="music-school-lesson-log-form-submit-icon" className="music-school-lesson-log-form__submit-icon ri-check-line" />
-            {submitting ? "กำลังบันทึก..." : "บันทึกผล"}
+            {submitting
+              ? "กำลังบันทึก..."
+              : editingLog
+                ? "บันทึกแก้ไข"
+                : "บันทึกผล"}
           </Button>
         </div>
       </form>
