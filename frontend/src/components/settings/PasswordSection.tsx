@@ -188,7 +188,7 @@ export default function PasswordSection() {
             >
               <i
                 id="music-school-settings-password-submit-icon"
-                className="music-school-settings-password__submit-icon ri-lock-check-line"
+                className="music-school-settings-password__submit-icon ri-shield-check-line"
                 aria-hidden="true"
               />
               {submitting ? "กำลังเปลี่ยนรหัสผ่าน..." : "เปลี่ยนรหัสผ่าน"}

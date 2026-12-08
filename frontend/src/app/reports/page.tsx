@@ -168,9 +168,9 @@ export default function ReportsPage() {
 
   const attendanceTotals = summary
     ? summary.attendance.present +
-      summary.attendance.absent +
-      summary.attendance.late +
-      summary.attendance.excused
+    summary.attendance.absent +
+    summary.attendance.late +
+    summary.attendance.excused
     : 0;
   const maxRevenue = Math.max(1, ...revenue.map((point) => point.total));
 
@@ -306,7 +306,7 @@ export default function ReportsPage() {
         >
           <div
             id="music-school-reports-stat-revenue-icon-wrap"
-            className="music-school-reports__stat-icon-wrap flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#17c653]/15 text-[#17c653]"
+            className="music-school-reports__stat-icon-wrap flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1b84ff]/15 text-[#1b84ff]"
           >
             <i
               id="music-school-reports-stat-revenue-icon"
@@ -366,11 +366,11 @@ export default function ReportsPage() {
         >
           <div
             id="music-school-reports-stat-attendance-icon-wrap"
-            className="music-school-reports__stat-icon-wrap flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#a855f7]/15 text-[#c084fc]"
+            className="music-school-reports__stat-icon-wrap flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1b84ff]/15 text-[#1b84ff]"
           >
             <i
               id="music-school-reports-stat-attendance-icon"
-              className="music-school-reports__stat-icon ri-user-check-line text-lg"
+              className="music-school-reports__stat-icon ri-user-received-2-line text-lg"
               aria-hidden="true"
             />
           </div>
@@ -396,8 +396,8 @@ export default function ReportsPage() {
               {summary?.attendance.excused ?? 0}
               {attendanceTotals > 0
                 ? ` • คิดเป็น ${Math.round(
-                    ((summary?.attendance.present ?? 0) / attendanceTotals) * 100
-                  )}% ของการลงเวลา`
+                  ((summary?.attendance.present ?? 0) / attendanceTotals) * 100
+                )}% ของการลงเวลา`
                 : ""}
             </p>
           </div>
@@ -409,7 +409,7 @@ export default function ReportsPage() {
         >
           <div
             id="music-school-reports-stat-schedules-icon-wrap"
-            className="music-school-reports__stat-icon-wrap flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#f6c000]/15 text-[#f6c000]"
+            className="music-school-reports__stat-icon-wrap flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1b84ff]/15 text-[#1b84ff]"
           >
             <i
               id="music-school-reports-stat-schedules-icon"
@@ -446,11 +446,11 @@ export default function ReportsPage() {
         >
           <div
             id="music-school-reports-stat-packages-icon-wrap"
-            className="music-school-reports__stat-icon-wrap flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#17c653]/15 text-[#17c653]"
+            className="music-school-reports__stat-icon-wrap flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1b84ff]/15 text-[#1b84ff]"
           >
             <i
               id="music-school-reports-stat-packages-icon"
-              className="music-school-reports__stat-icon ri-package-line text-lg"
+              className="music-school-reports__stat-icon ri-box-3-line text-lg"
               aria-hidden="true"
             />
           </div>
@@ -476,7 +476,7 @@ export default function ReportsPage() {
         >
           <div
             id="music-school-reports-stat-expiring-icon-wrap"
-            className="music-school-reports__stat-icon-wrap flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#f8285a]/15 text-[#f8285a]"
+            className="music-school-reports__stat-icon-wrap flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1b84ff]/15 text-[#1b84ff]"
           >
             <i
               id="music-school-reports-stat-expiring-icon"
@@ -741,7 +741,7 @@ export default function ReportsPage() {
                     id="music-school-reports-attendance-th-rate"
                     className="music-school-reports__attendance-th-6 py-3"
                   >
-                    % มาเรียน
+                    % เข้าทำงาน
                   </TableHead>
                 </TableRow>
               </TableHeader>

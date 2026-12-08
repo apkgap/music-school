@@ -620,7 +620,7 @@ export default function StudentDetailPage() {
                         className="music-school-student-detail__pkg-edit inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[#1e2028] px-2.5 text-xs lg:text-sm text-[#1b84ff] hover:bg-[#1b84ff]/10"
                         href={`/students/${student.id}/packages/${pkg.id}/edit`}
                       >
-                        <i id={`music-school-student-pkg-edit-icon-${pkg.id}`} className="music-school-student-detail__pkg-edit-icon ri-calendar-edit-line" aria-hidden="true" />
+                        <i id={`music-school-student-pkg-edit-icon-${pkg.id}`} className="music-school-student-detail__pkg-edit-icon ri-calendar-check-line" aria-hidden="true" />
                         {pkg.status === "active" ? "แก้ไขตารางเรียนของแพ็กเกจ" : "ดูตารางเรียนของแพ็กเกจ"}
                       </Link>
 
