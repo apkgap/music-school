@@ -91,6 +91,10 @@ func main() {
 	analyticsSvc := service.NewAnalyticsService(analyticsRepo)
 	analyticsHandler := handler.NewAnalyticsHandler(analyticsSvc)
 
+	dashboardRepo := repository.NewDashboardRepository(pool)
+	dashboardSvc := service.NewDashboardService(dashboardRepo)
+	dashboardHandler := handler.NewDashboardHandler(dashboardSvc)
+
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
 	r.Use(middleware.RealIP)
@@ -215,6 +219,10 @@ func main() {
 			staff.Get("/analytics/students", analyticsHandler.Students)
 			staff.Get("/analytics/finance", analyticsHandler.Finance)
 			admin.Get("/analytics/staff", analyticsHandler.Staff)
+			staff.Get("/analytics/enrollment-heatmap", dashboardHandler.EnrollmentHeatmap)
+			staff.Get("/analytics/schedule-heatmap", dashboardHandler.ScheduleHeatmap)
+			staff.Get("/analytics/age-distribution", dashboardHandler.AgeDistribution)
+			staff.Get("/analytics/financial-summary", dashboardHandler.FinancialSummary)
 			admin.Get("/audit-logs", auditLogHandler.List)
 		})
 	})
