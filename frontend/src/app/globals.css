@@ -417,3 +417,23 @@ html.light ::-webkit-scrollbar-track {
 html.light ::-webkit-scrollbar-thumb {
   background: #cbd5e1;
 }
+
+/* print */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+
+  .music-school-print-root,
+  .music-school-print-root * {
+    visibility: visible;
+  }
+
+  .music-school-print-root {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    background: white;
+  }
+}

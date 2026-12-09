@@ -7,6 +7,11 @@ import Pagination from "@/components/Pagination";
 import DatePicker from "@/components/ui/DatePicker";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import SearchableSelect from "@/components/ui/SearchableSelect";
+import ThaiAddressFields, {
+  type ThaiAddressValue,
+} from "@/components/ui/ThaiAddressFields";
+import MemberRegisterModal from "./MemberRegisterModal";
+import SalaryHistoryModal from "./SalaryHistoryModal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,10 +30,10 @@ import {
   deleteEmployee,
   fetchEmployees,
   fetchPositions,
-  fetchUsers,
   upsertEmployee,
+  type UpsertEmployeePayload,
 } from "@/lib/api";
-import type { EmployeeProfile, EmploymentType, User } from "@/types/models";
+import type { EmployeeProfile, EmploymentType } from "@/types/models";
 
 const thaiDate = new Intl.DateTimeFormat("th-TH", {
   day: "numeric",
@@ -51,11 +56,60 @@ const EMPLOYMENT_LABELS: Record<EmploymentType, string> = {
   contract: "สัญญาจ้าง",
 };
 
-const ROLE_LABELS: Record<string, string> = {
-  admin: "ผู้ดูแลระบบ",
-  teacher: "ครู",
-  staff: "พนักงาน",
-};
+type MemberGender = "" | "male" | "female" | "other";
+
+const GENDER_OPTIONS: { value: MemberGender; label: string }[] = [
+  { value: "", label: "ไม่ระบุ" },
+  { value: "male", label: "ชาย" },
+  { value: "female", label: "หญิง" },
+  { value: "other", label: "อื่น ๆ" },
+];
+
+type AllowanceKey =
+  | "dep_spouse"
+  | "dep_children"
+  | "dep_parents"
+  | "allow_housing"
+  | "allow_insurance"
+  | "allow_education"
+  | "allow_other";
+
+interface AllowanceMeta {
+  key: AllowanceKey;
+  label: string;
+  hint?: string;
+}
+
+const ALLOWANCE_META: AllowanceMeta[] = [
+  { key: "dep_spouse", label: "คู่สมรส", hint: "0 = ไม่มี, 1 = มี" },
+  { key: "dep_children", label: "บุตร (คน)" },
+  { key: "dep_parents", label: "บุพการี (คน)" },
+  {
+    key: "allow_housing",
+    label: "ดอกเบี้ยบ้าน (บาท/ปี)",
+    hint: "หักได้ไม่เกิน ฿100,000/ปี",
+  },
+  {
+    key: "allow_insurance",
+    label: "เบี้ยประกัน (บาท/ปี)",
+    hint: "หักได้ไม่เกิน ฿100,000/ปี",
+  },
+  { key: "allow_education", label: "ค่าการศึกษา (บาท/ปี)" },
+  { key: "allow_other", label: "อื่น ๆ (บาท/ปี)" },
+];
+
+const emptyAddress = (): ThaiAddressValue => ({
+  address: "",
+  subdistrict: "",
+  district: "",
+  province: "",
+  postalCode: "",
+});
+
+const todayStamp = (): string =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(
+    new Date()
+  );
 
 export default function EmployeesSection() {
   const { confirm } = useConfirm();
@@ -70,7 +124,6 @@ export default function EmployeesSection() {
 
   const [employees, setEmployees] = useState<EmployeeProfile[]>([]);
   const [positions, setPositions] = useState<{ value: string; label: string }[]>([]);
-  const [staffUsers, setStaffUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -79,7 +132,6 @@ export default function EmployeesSection() {
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<EmployeeProfile | null>(null);
-  const [userId, setUserId] = useState("");
   const [positionId, setPositionId] = useState("");
   const [hireDate, setHireDate] = useState("");
   const [baseSalary, setBaseSalary] = useState("");
@@ -89,6 +141,32 @@ export default function EmployeesSection() {
   const [bankName, setBankName] = useState("");
   const [bankAccount, setBankAccount] = useState("");
   const [notes, setNotes] = useState("");
+  const [personal, setPersonal] = useState<{
+    nationalId: string;
+    birthDate: string;
+    gender: MemberGender;
+  }>({ nationalId: "", birthDate: "", gender: "" });
+  const [address, setAddress] = useState<ThaiAddressValue>(emptyAddress);
+  const [emergency, setEmergency] = useState<{
+    name: string;
+    phone: string;
+    relationship: string;
+  }>({ name: "", phone: "", relationship: "" });
+  const [allowances, setAllowances] = useState<Record<AllowanceKey, string>>({
+    dep_spouse: "0",
+    dep_children: "0",
+    dep_parents: "0",
+    allow_housing: "",
+    allow_insurance: "",
+    allow_education: "",
+    allow_other: "",
+  });
+  const [salaryEffectiveFrom, setSalaryEffectiveFrom] = useState("");
+  const [salaryReason, setSalaryReason] = useState("");
+  const [registerOpen, setRegisterOpen] = useState(false);
+  const [historyEmployee, setHistoryEmployee] = useState<EmployeeProfile | null>(
+    null
+  );
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -97,24 +175,15 @@ export default function EmployeesSection() {
     setLoading(true);
     setError(null);
     try {
-      const [employeeItems, positionItems, userItems] = await Promise.all([
+      const [employeeItems, positionItems] = await Promise.all([
         fetchEmployees(),
         fetchPositions(),
-        fetchUsers(),
       ]);
       setEmployees(employeeItems);
       setPositions(
         positionItems
           .filter((position) => position.is_active)
           .map((position) => ({ value: position.id, label: position.name }))
-      );
-      setStaffUsers(
-        userItems.filter(
-          (item) =>
-            item.role === "admin" ||
-            item.role === "teacher" ||
-            item.role === "staff"
-        )
       );
     } catch (err) {
       setError(
@@ -157,35 +226,8 @@ export default function EmployeesSection() {
     return filteredEmployees.slice(start, start + pageSize);
   }, [filteredEmployees, safePage, pageSize]);
 
-  const userOptions = useMemo(
-    () =>
-      staffUsers.map((item) => ({
-        value: item.id,
-        label: item.full_name,
-        sublabel: `${item.email} · ${ROLE_LABELS[item.role] ?? item.role}`,
-      })),
-    [staffUsers]
-  );
-
-  const openCreateModal = () => {
-    setEditing(null);
-    setUserId("");
-    setPositionId("");
-    setHireDate("");
-    setBaseSalary("");
-    setEmploymentType("full_time");
-    setInsured(true);
-    setPvdRate("0");
-    setBankName("");
-    setBankAccount("");
-    setNotes("");
-    setFormError(null);
-    setModalOpen(true);
-  };
-
   const openEditModal = (employee: EmployeeProfile) => {
     setEditing(employee);
-    setUserId(employee.user_id);
     setPositionId(employee.position_id ?? "");
     setHireDate(employee.hire_date);
     setBaseSalary(String(employee.base_salary));
@@ -195,17 +237,53 @@ export default function EmployeesSection() {
     setBankName(employee.bank_name ?? "");
     setBankAccount(employee.bank_account ?? "");
     setNotes(employee.notes ?? "");
+    setPersonal({
+      nationalId: employee.national_id ?? "",
+      birthDate: employee.birth_date ?? "",
+      gender: (employee.gender ?? "") as MemberGender,
+    });
+    setAddress({
+      address: employee.address ?? "",
+      subdistrict: employee.subdistrict ?? "",
+      district: employee.district ?? "",
+      province: employee.province ?? "",
+      postalCode: employee.postal_code ?? "",
+    });
+    setEmergency({
+      name: employee.emergency_name ?? "",
+      phone: employee.emergency_phone ?? "",
+      relationship: employee.emergency_relationship ?? "",
+    });
+    setAllowances({
+      dep_spouse: String(employee.dep_spouse ?? 0),
+      dep_children: String(employee.dep_children ?? 0),
+      dep_parents: String(employee.dep_parents ?? 0),
+      allow_housing:
+        employee.allow_housing && employee.allow_housing > 0
+          ? String(employee.allow_housing)
+          : "",
+      allow_insurance:
+        employee.allow_insurance && employee.allow_insurance > 0
+          ? String(employee.allow_insurance)
+          : "",
+      allow_education:
+        employee.allow_education && employee.allow_education > 0
+          ? String(employee.allow_education)
+          : "",
+      allow_other:
+        employee.allow_other && employee.allow_other > 0
+          ? String(employee.allow_other)
+          : "",
+    });
+    setSalaryEffectiveFrom(todayStamp());
+    setSalaryReason("");
     setFormError(null);
     setModalOpen(true);
   };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (submitting) return;
-    if (!userId) {
-      setFormError("กรุณาเลือกผู้ใช้ของพนักงาน");
-      return;
-    }
+    if (submitting || !editing) return;
     const salary = Number(baseSalary);
     if (baseSalary.trim() === "" || Number.isNaN(salary) || salary < 0) {
       setFormError("เงินเดือนฐานต้องเป็นตัวเลขที่ไม่ติดลบ");
@@ -216,10 +294,23 @@ export default function EmployeesSection() {
       setFormError("อัตรา PVD ต้องเป็น 0 หรือระหว่าง 2–15%");
       return;
     }
+    if (
+      Object.values(allowances).some(
+        (text) =>
+          text.trim() !== "" &&
+          (Number.isNaN(Number(text)) || Number(text) < 0)
+      )
+    ) {
+      setFormError("ค่าลดหย่อนทุกช่องต้องเป็นตัวเลขที่ไม่ติดลบ");
+      return;
+    }
     setSubmitting(true);
     setFormError(null);
-    const payload = {
-      user_id: userId,
+    const amount = (text: string): number | undefined =>
+      text.trim() === "" ? undefined : Number(text);
+    const salaryChanged = salary !== editing.base_salary;
+    const payload: UpsertEmployeePayload = {
+      user_id: editing.user_id,
       position_id: positionId || undefined,
       hire_date: hireDate || undefined,
       base_salary: salary,
@@ -229,6 +320,30 @@ export default function EmployeesSection() {
       bank_name: bankName.trim() || undefined,
       bank_account: bankAccount.trim() || undefined,
       notes: notes.trim() || undefined,
+      national_id: personal.nationalId || undefined,
+      birth_date: personal.birthDate || undefined,
+      gender: personal.gender || undefined,
+      address: address.address.trim() || undefined,
+      subdistrict: address.subdistrict || undefined,
+      district: address.district || undefined,
+      province: address.province || undefined,
+      postal_code: address.postalCode || undefined,
+      emergency_name: emergency.name.trim() || undefined,
+      emergency_phone: emergency.phone.trim() || undefined,
+      emergency_relationship: emergency.relationship.trim() || undefined,
+      dep_spouse: amount(allowances.dep_spouse),
+      dep_children: amount(allowances.dep_children),
+      dep_parents: amount(allowances.dep_parents),
+      allow_housing: amount(allowances.allow_housing),
+      allow_insurance: amount(allowances.allow_insurance),
+      allow_education: amount(allowances.allow_education),
+      allow_other: amount(allowances.allow_other),
+      ...(salaryChanged
+        ? {
+            salary_effective_from: salaryEffectiveFrom || todayStamp(),
+            salary_reason: salaryReason.trim() || undefined,
+          }
+        : {}),
     };
     try {
       await upsertEmployee(payload);
@@ -310,7 +425,7 @@ export default function EmployeesSection() {
         <Button
           id="music-school-payroll-employee-add-btn"
           type="button"
-          onClick={openCreateModal}
+          onClick={() => setRegisterOpen(true)}
           className="music-school-payroll-employee__add-btn h-9 shrink-0 gap-1.5"
         >
           <i
@@ -318,7 +433,7 @@ export default function EmployeesSection() {
             className="music-school-payroll-employee__add-icon ri-user-add-line"
             aria-hidden="true"
           />
-          เพิ่มพนักงาน
+          สมัครสมาชิก
         </Button>
       </div>
 
@@ -361,7 +476,7 @@ export default function EmployeesSection() {
             className="music-school-payroll-employee__empty-text mt-2 text-xs font-normal text-[#f5f5f5] lg:text-sm"
           >
             {employees.length === 0
-              ? "ยังไม่มีพนักงานในระบบ — กดปุ่ม เพิ่มพนักงาน เพื่อเริ่มตั้งค่าเงินเดือน"
+              ? "ยังไม่มีพนักงานในระบบ — กดปุ่ม สมัครสมาชิก เพื่อสร้างบัญชีและข้อมูลการจ้าง"
               : "ไม่พบพนักงานที่ตรงกับคำค้นหา"}
           </p>
         </div>
@@ -542,6 +657,19 @@ export default function EmployeesSection() {
                     className="music-school-payroll-employee__cell-9 whitespace-nowrap text-right"
                   >
                     <button
+                      id={`music-school-payroll-employee-history-${employee.user_id}`}
+                      type="button"
+                      onClick={() => setHistoryEmployee(employee)}
+                      className="music-school-payroll-employee__history-btn mr-2 rounded-md border border-[#1b84ff]/40 px-2.5 py-1 text-xs font-normal text-[#1b84ff] transition hover:bg-[#1b84ff]/10 lg:text-sm"
+                    >
+                      <i
+                        id={`music-school-payroll-employee-history-icon-${employee.user_id}`}
+                        className="music-school-payroll-employee__history-icon ri-history-line"
+                        aria-hidden="true"
+                      />{" "}
+                      ประวัติ
+                    </button>
+                    <button
                       id={`music-school-payroll-employee-edit-${employee.user_id}`}
                       type="button"
                       onClick={() => openEditModal(employee)}
@@ -594,7 +722,7 @@ export default function EmployeesSection() {
 
       <Modal
         open={modalOpen}
-        title={editing ? "แก้ไขข้อมูลพนักงาน" : "เพิ่มพนักงานใหม่"}
+        title="แก้ไขข้อมูลพนักงาน"
         onClose={() => {
           if (!submitting) setModalOpen(false);
         }}
@@ -615,36 +743,23 @@ export default function EmployeesSection() {
             >
               ผู้ใช้ของพนักงาน
             </Label>
-            {editing ? (
-              <div
-                id="music-school-payroll-employee-form-user-locked"
-                className="music-school-payroll-employee__form-user-locked mt-1.5 rounded-lg border border-[#1e2028] bg-[#16181f] px-3 py-2 text-xs lg:text-sm"
+            <div
+              id="music-school-payroll-employee-form-user-locked"
+              className="music-school-payroll-employee__form-user-locked mt-1.5 rounded-lg border border-[#1e2028] bg-[#16181f] px-3 py-2 text-xs lg:text-sm"
+            >
+              <span
+                id="music-school-payroll-employee-form-user-locked-name"
+                className="music-school-payroll-employee__form-user-locked-name text-[#f5f5f5]"
               >
-                <span
-                  id="music-school-payroll-employee-form-user-locked-name"
-                  className="music-school-payroll-employee__form-user-locked-name text-[#f5f5f5]"
-                >
-                  {editing.full_name}
-                </span>{" "}
-                <span
-                  id="music-school-payroll-employee-form-user-locked-email"
-                  className="music-school-payroll-employee__form-user-locked-email text-[#6b6e7f]"
-                >
-                  ({editing.email}) — เปลี่ยนผู้ใช้ไม่ได้เมื่อแก้ไข
-                </span>
-              </div>
-            ) : (
-              <SearchableSelect
-                id="music-school-payroll-employee-form-user-select"
-                value={userId}
-                options={userOptions}
-                placeholder="เลือกผู้ใช้ (ผู้ดูแล/ครู/พนักงาน)"
-                searchPlaceholder="ค้นหาชื่อหรืออีเมล..."
-                emptyText="ไม่พบผู้ใช้ที่ตรงกับคำค้นหา"
-                onChange={(val) => setUserId(val)}
-                triggerClassName="mt-1.5 w-full py-2 text-xs lg:text-sm"
-              />
-            )}
+                {editing?.full_name}
+              </span>{" "}
+              <span
+                id="music-school-payroll-employee-form-user-locked-email"
+                className="music-school-payroll-employee__form-user-locked-email text-[#6b6e7f]"
+              >
+                ({editing?.email}) — เปลี่ยนผู้ใช้ไม่ได้เมื่อแก้ไข
+              </span>
+            </div>
           </div>
 
           <div
@@ -795,6 +910,67 @@ export default function EmployeesSection() {
             ขึ้นทะเบียนประกันสังคม
           </label>
 
+          {editing &&
+            baseSalary.trim() !== "" &&
+            !Number.isNaN(Number(baseSalary)) &&
+            Number(baseSalary) !== editing.base_salary && (
+              <div
+                id="music-school-payroll-employee-form-salary-change"
+                className="music-school-payroll-employee__form-salary-change space-y-4 rounded-lg border border-[#f6c000]/40 bg-[#f6c000]/10 p-3.5"
+              >
+                <p
+                  id="music-school-payroll-employee-form-salary-change-note"
+                  className="music-school-payroll-employee__form-salary-change-note text-xs lg:text-sm text-[#f6c000]"
+                >
+                  เงินเดือนฐานเปลี่ยนจาก {amountLabel(editing.base_salary)} เป็น{" "}
+                  {amountLabel(Number(baseSalary))} — ระบบจะบันทึกประวัติการเปลี่ยนเงินเดือนไว้ด้วย
+                </p>
+                <div
+                  id="music-school-payroll-employee-form-salary-change-grid"
+                  className="music-school-payroll-employee__form-salary-change-grid grid gap-4 sm:grid-cols-2"
+                >
+                  <div
+                    id="music-school-payroll-employee-form-salary-effective"
+                    className="music-school-payroll-employee__form-salary-effective"
+                  >
+                    <Label
+                      id="music-school-payroll-employee-form-salary-effective-label"
+                      className="music-school-payroll-employee__form-label-10 block text-[#9a9cae]"
+                    >
+                      วันที่เงินเดือนใหม่มีผล
+                    </Label>
+                    <DatePicker
+                      id="music-school-payroll-employee-form-salary-effective-picker"
+                      value={salaryEffectiveFrom}
+                      onChange={setSalaryEffectiveFrom}
+                      placeholder="เลือกวันที่มีผล"
+                      className="music-school-payroll-employee__form-salary-effective-picker mt-1.5 w-full"
+                    />
+                  </div>
+                  <div
+                    id="music-school-payroll-employee-form-salary-reason"
+                    className="music-school-payroll-employee__form-salary-reason"
+                  >
+                    <Label
+                      id="music-school-payroll-employee-form-salary-reason-label"
+                      htmlFor="music-school-payroll-employee-form-salary-reason-input"
+                      className="music-school-payroll-employee__form-label-11 block text-[#9a9cae]"
+                    >
+                      เหตุผลที่ปรับเงินเดือน
+                    </Label>
+                    <Input
+                      id="music-school-payroll-employee-form-salary-reason-input"
+                      type="text"
+                      value={salaryReason}
+                      onChange={(e) => setSalaryReason(e.target.value)}
+                      placeholder="เช่น ปรับขึ้นเงินเดือนประจำปี"
+                      className="music-school-payroll-employee__form-input-5 mt-1.5 border-[#1e2028] bg-[#16181f]"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+
           <div
             id="music-school-payroll-employee-form-grid-3"
             className="music-school-payroll-employee__form-grid-3 grid gap-4 sm:grid-cols-2"
@@ -863,6 +1039,309 @@ export default function EmployeesSection() {
             />
           </div>
 
+          <details
+            id="music-school-payroll-employee-form-personal"
+            className="music-school-payroll-employee__form-personal rounded-lg border border-[#1e2028] p-3.5"
+          >
+            <summary
+              id="music-school-payroll-employee-form-personal-summary"
+              className="music-school-payroll-employee__form-personal-summary flex cursor-pointer items-center gap-2 text-xs lg:text-sm text-[#f5f5f5]"
+            >
+              <i
+                id="music-school-payroll-employee-form-personal-icon"
+                className="music-school-payroll-employee__form-personal-icon ri-user-3-line text-[#1b84ff]"
+                aria-hidden="true"
+              />
+              ข้อมูลส่วนตัว
+            </summary>
+            <div
+              id="music-school-payroll-employee-form-personal-body"
+              className="music-school-payroll-employee__form-personal-body mt-3.5 space-y-4"
+            >
+              <div
+                id="music-school-payroll-employee-form-personal-grid"
+                className="music-school-payroll-employee__form-personal-grid grid gap-4 sm:grid-cols-2"
+              >
+                <div
+                  id="music-school-payroll-employee-form-national-id"
+                  className="music-school-payroll-employee__form-field-9"
+                >
+                  <Label
+                    id="music-school-payroll-employee-form-national-id-label"
+                    htmlFor="music-school-payroll-employee-form-national-id-input"
+                    className="music-school-payroll-employee__form-label-12 block text-[#9a9cae]"
+                  >
+                    เลขประจำตัวประชาชน (13 หลัก)
+                  </Label>
+                  <Input
+                    id="music-school-payroll-employee-form-national-id-input"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={13}
+                    value={personal.nationalId}
+                    onChange={(e) =>
+                      setPersonal((prev) => ({
+                        ...prev,
+                        nationalId: e.target.value
+                          .replace(/[^0-9]/g, "")
+                          .slice(0, 13),
+                      }))
+                    }
+                    placeholder="เช่น 1234567890123"
+                    className="music-school-payroll-employee__form-input-6 mt-1.5 border-[#1e2028] bg-[#16181f]"
+                  />
+                </div>
+                <div
+                  id="music-school-payroll-employee-form-birth"
+                  className="music-school-payroll-employee__form-field-10"
+                >
+                  <Label
+                    id="music-school-payroll-employee-form-birth-label"
+                    className="music-school-payroll-employee__form-label-13 block text-[#9a9cae]"
+                  >
+                    วันเกิด
+                  </Label>
+                  <DatePicker
+                    id="music-school-payroll-employee-form-birth-picker"
+                    value={personal.birthDate}
+                    onChange={(val) =>
+                      setPersonal((prev) => ({ ...prev, birthDate: val }))
+                    }
+                    allowClear
+                    placeholder="เลือกวันเกิด"
+                    className="music-school-payroll-employee__form-birth-picker mt-1.5 w-full"
+                  />
+                </div>
+                <div
+                  id="music-school-payroll-employee-form-gender"
+                  className="music-school-payroll-employee__form-field-11"
+                >
+                  <Label
+                    id="music-school-payroll-employee-form-gender-label"
+                    htmlFor="music-school-payroll-employee-form-gender-select"
+                    className="music-school-payroll-employee__form-label-14 block text-[#9a9cae]"
+                  >
+                    เพศ
+                  </Label>
+                  <select
+                    id="music-school-payroll-employee-form-gender-select"
+                    value={personal.gender}
+                    onChange={(e) =>
+                      setPersonal((prev) => ({
+                        ...prev,
+                        gender: e.target.value as MemberGender,
+                      }))
+                    }
+                    className="music-school-payroll-employee__form-select-2 mt-1.5 h-10 w-full rounded-lg border border-[#1e2028] bg-[#16181f] px-2.5 text-xs text-[#f5f5f5] focus:border-[#1b84ff] focus:outline-none lg:text-sm"
+                  >
+                    {GENDER_OPTIONS.map((option) => (
+                      <option
+                        key={option.value || "unset"}
+                        id={`music-school-payroll-employee-form-gender-option-${
+                          option.value || "unset"
+                        }`}
+                        className="music-school-payroll-employee__form-option-2"
+                        value={option.value}
+                      >
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+              <ThaiAddressFields
+                idPrefix="music-school-payroll-employee-form-addr"
+                value={address}
+                onChange={(patch) =>
+                  setAddress((prev) => ({ ...prev, ...patch }))
+                }
+              />
+              <div
+                id="music-school-payroll-employee-form-emergency-grid"
+                className="music-school-payroll-employee__form-emergency-grid grid gap-4 sm:grid-cols-3"
+              >
+                <div
+                  id="music-school-payroll-employee-form-emergency-name"
+                  className="music-school-payroll-employee__form-field-12"
+                >
+                  <Label
+                    id="music-school-payroll-employee-form-emergency-name-label"
+                    htmlFor="music-school-payroll-employee-form-emergency-name-input"
+                    className="music-school-payroll-employee__form-label-15 block text-[#9a9cae]"
+                  >
+                    ผู้ติดต่อฉุกเฉิน
+                  </Label>
+                  <Input
+                    id="music-school-payroll-employee-form-emergency-name-input"
+                    type="text"
+                    value={emergency.name}
+                    onChange={(e) =>
+                      setEmergency((prev) => ({ ...prev, name: e.target.value }))
+                    }
+                    placeholder="เช่น สมหญิง ใจดี"
+                    className="music-school-payroll-employee__form-input-7 mt-1.5 border-[#1e2028] bg-[#16181f]"
+                  />
+                </div>
+                <div
+                  id="music-school-payroll-employee-form-emergency-phone"
+                  className="music-school-payroll-employee__form-field-13"
+                >
+                  <Label
+                    id="music-school-payroll-employee-form-emergency-phone-label"
+                    htmlFor="music-school-payroll-employee-form-emergency-phone-input"
+                    className="music-school-payroll-employee__form-label-16 block text-[#9a9cae]"
+                  >
+                    เบอร์โทรฉุกเฉิน
+                  </Label>
+                  <Input
+                    id="music-school-payroll-employee-form-emergency-phone-input"
+                    type="tel"
+                    inputMode="tel"
+                    value={emergency.phone}
+                    onChange={(e) =>
+                      setEmergency((prev) => ({
+                        ...prev,
+                        phone: e.target.value,
+                      }))
+                    }
+                    placeholder="เช่น 089-876-5432"
+                    className="music-school-payroll-employee__form-input-8 mt-1.5 border-[#1e2028] bg-[#16181f]"
+                  />
+                </div>
+                <div
+                  id="music-school-payroll-employee-form-emergency-relationship"
+                  className="music-school-payroll-employee__form-field-14"
+                >
+                  <Label
+                    id="music-school-payroll-employee-form-emergency-relationship-label"
+                    htmlFor="music-school-payroll-employee-form-emergency-relationship-input"
+                    className="music-school-payroll-employee__form-label-17 block text-[#9a9cae]"
+                  >
+                    ความสัมพันธ์
+                  </Label>
+                  <Input
+                    id="music-school-payroll-employee-form-emergency-relationship-input"
+                    type="text"
+                    value={emergency.relationship}
+                    onChange={(e) =>
+                      setEmergency((prev) => ({
+                        ...prev,
+                        relationship: e.target.value,
+                      }))
+                    }
+                    placeholder="เช่น ภรรยา, มารดา"
+                    className="music-school-payroll-employee__form-input-9 mt-1.5 border-[#1e2028] bg-[#16181f]"
+                  />
+                </div>
+              </div>
+            </div>
+          </details>
+
+          <details
+            id="music-school-payroll-employee-form-allowance"
+            className="music-school-payroll-employee__form-allowance rounded-lg border border-[#1e2028] p-3.5"
+          >
+            <summary
+              id="music-school-payroll-employee-form-allowance-summary"
+              className="music-school-payroll-employee__form-allowance-summary flex cursor-pointer items-center gap-2 text-xs lg:text-sm text-[#f5f5f5]"
+            >
+              <i
+                id="music-school-payroll-employee-form-allowance-icon"
+                className="music-school-payroll-employee__form-allowance-icon ri-file-list-2-line text-[#17c653]"
+                aria-hidden="true"
+              />
+              ค่าลดหย่อน (ล.ย.01)
+            </summary>
+            <div
+              id="music-school-payroll-employee-form-allowance-body"
+              className="music-school-payroll-employee__form-allowance-body mt-3.5 space-y-3"
+            >
+              <p
+                id="music-school-payroll-employee-form-allowance-helper"
+                className="music-school-payroll-employee__form-allowance-helper text-[11px] lg:text-xs text-[#6b6e7f]"
+              >
+                ตัวเลขหักลดหย่อนต่อปี เป็นบาท/ปี (บุตรและบุพการีนับเป็นจำนวนคน)
+              </p>
+              <div
+                id="music-school-payroll-employee-form-allowance-grid"
+                className="music-school-payroll-employee__form-allowance-grid grid gap-4 sm:grid-cols-2 lg:grid-cols-4"
+              >
+                {ALLOWANCE_META.map((field) => (
+                  <div
+                    key={field.key}
+                    id={`music-school-payroll-employee-form-allowance-${field.key}`}
+                    className={`music-school-payroll-employee__form-allowance-box-${field.key}`}
+                  >
+                    <Label
+                      id={`music-school-payroll-employee-form-allowance-label-${field.key}`}
+                      htmlFor={`music-school-payroll-employee-form-allowance-input-${field.key}`}
+                      className="music-school-payroll-employee__form-allowance-label block text-[#9a9cae]"
+                    >
+                      {field.label}
+                    </Label>
+                    {field.key === "dep_spouse" ? (
+                      <select
+                        id={`music-school-payroll-employee-form-allowance-input-${field.key}`}
+                        value={allowances[field.key]}
+                        onChange={(e) =>
+                          setAllowances((prev) => ({
+                            ...prev,
+                            [field.key]: e.target.value,
+                          }))
+                        }
+                        className="music-school-payroll-employee__form-allowance-select mt-1.5 h-10 w-full rounded-lg border border-[#1e2028] bg-[#16181f] px-2.5 text-xs text-[#f5f5f5] focus:border-[#1b84ff] focus:outline-none lg:text-sm"
+                      >
+                        <option
+                          id={`music-school-payroll-employee-form-allowance-spouse-option-${field.key}-0`}
+                          className="music-school-payroll-employee__form-allowance-option"
+                          value="0"
+                        >
+                          0 — ไม่มี
+                        </option>
+                        <option
+                          id={`music-school-payroll-employee-form-allowance-spouse-option-${field.key}-1`}
+                          className="music-school-payroll-employee__form-allowance-option-2"
+                          value="1"
+                        >
+                          1 — มี
+                        </option>
+                      </select>
+                    ) : (
+                      <Input
+                        id={`music-school-payroll-employee-form-allowance-input-${field.key}`}
+                        type="number"
+                        min={0}
+                        step={
+                          field.key === "dep_children" ||
+                          field.key === "dep_parents"
+                            ? 1
+                            : 1000
+                        }
+                        value={allowances[field.key]}
+                        onChange={(e) =>
+                          setAllowances((prev) => ({
+                            ...prev,
+                            [field.key]: e.target.value,
+                          }))
+                        }
+                        placeholder="0"
+                        className="music-school-payroll-employee__form-allowance-input mt-1.5 border-[#1e2028] bg-[#16181f]"
+                      />
+                    )}
+                    {field.hint && (
+                      <p
+                        id={`music-school-payroll-employee-form-allowance-hint-${field.key}`}
+                        className="music-school-payroll-employee__form-allowance-hint mt-1 text-[11px] lg:text-xs text-[#6b6e7f]"
+                      >
+                        {field.hint}
+                      </p>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </details>
+
           {formError && (
             <p
               id="music-school-payroll-employee-form-error"
@@ -902,6 +1381,19 @@ export default function EmployeesSection() {
           </div>
         </form>
       </Modal>
+
+      <MemberRegisterModal
+        open={registerOpen}
+        onClose={() => setRegisterOpen(false)}
+        positions={positions}
+        onCreated={loadData}
+      />
+
+      <SalaryHistoryModal
+        open={historyEmployee !== null}
+        employee={historyEmployee}
+        onClose={() => setHistoryEmployee(null)}
+      />
     </div>
   );
 }

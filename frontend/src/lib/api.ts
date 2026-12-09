@@ -22,6 +22,12 @@ import type {
   Payslip,
   Position,
   UpdatePayslipPayload,
+  MemberRegistrationPayload,
+  MemberRegistrationResult,
+  SalaryChange,
+  SSReportRow,
+  WithholdingRow,
+  AnnualIncomeRow,
   ReportsAttendanceByTeacher,
   ReportsRevenuePoint,
   ReportsSummary,
@@ -777,6 +783,26 @@ export interface UpsertEmployeePayload {
   bank_name?: string;
   bank_account?: string;
   notes?: string;
+  salary_effective_from?: string; // YYYY-MM-DD, record salary change
+  salary_reason?: string;
+  national_id?: string;
+  birth_date?: string;
+  gender?: string;
+  address?: string;
+  subdistrict?: string;
+  district?: string;
+  province?: string;
+  postal_code?: string;
+  emergency_name?: string;
+  emergency_phone?: string;
+  emergency_relationship?: string;
+  dep_spouse?: number;
+  dep_children?: number;
+  dep_parents?: number;
+  allow_housing?: number;
+  allow_insurance?: number;
+  allow_education?: number;
+  allow_other?: number;
 }
 
 export async function upsertEmployee(
@@ -856,6 +882,56 @@ export async function updatePayslip(
 
 export async function fetchMyPayslips(): Promise<Payslip[]> {
   return apiRequest<Payslip[]>("/api/payroll/my-payslips");
+}
+
+// ---------------------------------------------------------------------------
+// Member registration (สมัครสมาชิกบริษัท) + payroll reports (แบบนำส่ง)
+// ---------------------------------------------------------------------------
+
+export async function registerMember(
+  data: MemberRegistrationPayload
+): Promise<MemberRegistrationResult> {
+  return apiRequest<MemberRegistrationResult>("/api/members/register", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function fetchSalaryHistory(userId: string): Promise<SalaryChange[]> {
+  return apiRequest<SalaryChange[]>(
+    `/api/employees/${encodeURIComponent(userId)}/salary-history`
+  );
+}
+
+export async function fetchSSReport(params: {
+  year: number;
+  month: number;
+}): Promise<{ rows: SSReportRow[]; run_status: string | null }> {
+  return apiRequest<{ rows: SSReportRow[]; run_status: string | null }>(
+    `/api/payroll/reports/social-security${buildQueryString(params)}`
+  );
+}
+
+export async function fetchWithholdingReport(params: {
+  year: number;
+  month: number; // 0 = whole year (ภ.ง.ด.1ก)
+  scope: "pnd1" | "pnd1k";
+}): Promise<WithholdingRow[]> {
+  return apiRequest<WithholdingRow[]>(
+    `/api/payroll/reports/withholding${buildQueryString(params)}`
+  );
+}
+
+export async function fetchAnnualIncome(params: { year: number }): Promise<AnnualIncomeRow[]> {
+  return apiRequest<AnnualIncomeRow[]>(
+    `/api/payroll/reports/annual-income${buildQueryString(params)}`
+  );
+}
+
+export async function fetchMyAnnualIncome(params: { year: number }): Promise<AnnualIncomeRow[]> {
+  return apiRequest<AnnualIncomeRow[]>(
+    `/api/payroll/my-annual-income${buildQueryString(params)}`
+  );
 }
 
 // ---------------------------------------------------------------------------

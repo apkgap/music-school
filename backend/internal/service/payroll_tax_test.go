@@ -1,6 +1,10 @@
 package service
 
-import "testing"
+import (
+	"testing"
+
+	"music-school-backend/internal/model"
+)
 
 func fixed50k(month int, ytdTax, ytdSpecial float64) PaySlipInput {
 	return PaySlipInput{
@@ -75,6 +79,39 @@ func TestPerDiemExcludedFromTaxAndSS(t *testing.T) {
 	}
 	if out.NetPay != 50_000+5_000-750-1716.66 {
 		t.Fatalf("net = %.2f, want %0.2f", out.NetPay, 50_000+5_000-750-1716.66)
+	}
+}
+
+func TestAnnualExtraAllowances(t *testing.T) {
+	emp := model.EmployeeProfile{
+		DepSpouse: 1, DepChildren: 3, DepParents: 2,
+		AllowHousing: 240_000, AllowInsurance: 80_000,
+		AllowEducation: 40_000, AllowOther: 12_000,
+	}
+	// 60,000 spouse + 3x30,000 children + 2x30,000 parents
+	// + housing capped at 100,000 + insurance 80,000 + education + other.
+	const want = 60_000.0 + 90_000.0 + 60_000.0 + 100_000.0 + 80_000.0 + 40_000.0 + 12_000.0
+	if got := annualExtraAllowances(emp); got != want {
+		t.Fatalf("annualExtraAllowances = %.2f, want %.2f", got, want)
+	}
+	if got := annualExtraAllowances(model.EmployeeProfile{}); got != 0 {
+		t.Fatalf("empty profile allowances = %.2f, want 0", got)
+	}
+}
+
+func TestExtraAllowancesReduceWithholding(t *testing.T) {
+	// 50,000 salary with one declared child (30,000/yr): the annual base
+	// drops from 431,000 to 401,000, tax from 20,600 to 17,600, so the
+	// month-1 withholding falls from 1,716.66 to 1,466.66.
+	in := fixed50k(1, 0, 0)
+	in.ExtraAllowances = 30_000
+	out := computePaySlip(in)
+	if out.Tax != 1_466.66 {
+		t.Fatalf("tax with child allowance = %.2f, want 1466.66", out.Tax)
+	}
+	// Social security and net pay react as well: deductions fall too.
+	if out.NetPay != 50_000-750-1_466.66 {
+		t.Fatalf("net = %.2f, want %.2f", out.NetPay, 50_000-750-1_466.66)
 	}
 }
 

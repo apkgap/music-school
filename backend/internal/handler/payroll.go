@@ -6,6 +6,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
+	"music-school-backend/internal/auth"
 	"music-school-backend/internal/model"
 	"music-school-backend/internal/service"
 )
@@ -190,6 +191,67 @@ func (h *PayrollHandler) MyPayslips(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, apiResponse{Success: true, Data: slips})
+}
+
+// SalaryHistory handles GET /api/employees/{userId}/salary-history for admins.
+func (h *PayrollHandler) SalaryHistory(w http.ResponseWriter, r *http.Request) {
+	items, err := h.svc.SalaryHistory(r.Context(), chi.URLParam(r, "userId"))
+	if err != nil {
+		handleServiceError(w, "salary history", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, apiResponse{Success: true, Data: items})
+}
+
+// ReportSocial handles GET /api/payroll/reports/social-security?year=&month=
+// (monthly สปส.1-10 filing) for admins.
+func (h *PayrollHandler) ReportSocial(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	report, err := h.svc.ReportSocial(r.Context(), q.Get("year"), q.Get("month"))
+	if err != nil {
+		handleServiceError(w, "social security report", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, apiResponse{Success: true, Data: report})
+}
+
+// ReportWithholding handles GET /api/payroll/reports/withholding
+// ?year=&month=&scope=pnd1|pnd1k (ภ.ง.ด.1 / ภ.ง.ด.1ก filings) for admins.
+func (h *PayrollHandler) ReportWithholding(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	rows, err := h.svc.ReportWithholding(r.Context(), q.Get("year"), q.Get("month"), q.Get("scope"))
+	if err != nil {
+		handleServiceError(w, "withholding report", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, apiResponse{Success: true, Data: rows})
+}
+
+// ReportAnnual handles GET /api/payroll/reports/annual-income?year=
+// (50 ทวิ per-employee aggregates) for admins.
+func (h *PayrollHandler) ReportAnnual(w http.ResponseWriter, r *http.Request) {
+	rows, err := h.svc.ReportAnnual(r.Context(), r.URL.Query().Get("year"))
+	if err != nil {
+		handleServiceError(w, "annual income report", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, apiResponse{Success: true, Data: rows})
+}
+
+// MyAnnual handles GET /api/payroll/my-annual-income?year= — the caller's
+// own 50 ทวิ aggregate, available to any signed-in user.
+func (h *PayrollHandler) MyAnnual(w http.ResponseWriter, r *http.Request) {
+	claims, ok := auth.ClaimsFromContext(r.Context())
+	if !ok {
+		writeJSON(w, http.StatusUnauthorized, apiResponse{Success: false, Error: "authentication required"})
+		return
+	}
+	rows, err := h.svc.MyAnnualIncome(r.Context(), claims.UserID, r.URL.Query().Get("year"))
+	if err != nil {
+		handleServiceError(w, "my annual income", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, apiResponse{Success: true, Data: rows})
 }
 
 func decodePayrollJSON(w http.ResponseWriter, r *http.Request, dst any) error {

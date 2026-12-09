@@ -83,6 +83,7 @@ export const NAV_GROUPS: NavGroup[] = [
         icon: "ri-hand-coin-line",
         roles: ["admin"],
       },
+      { label: "สลิปของฉัน", href: "/payslips", icon: "ri-file-text-line" },
       {
         label: "รายงาน",
         href: "/reports",

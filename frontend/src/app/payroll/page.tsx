@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import EmployeesSection from "@/components/payroll/EmployeesSection";
+import PayrollReportsSection from "@/components/payroll/PayrollReportsSection";
 import PayrollRunSection from "@/components/payroll/PayrollRunSection";
 import PositionsSection from "@/components/payroll/PositionsSection";
 import PageSkeleton from "@/components/PageSkeleton";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { cn } from "@/lib/utils";
 
-type PayrollTab = "employees" | "runs" | "positions";
+type PayrollTab = "employees" | "runs" | "positions" | "reports";
 
 interface PayrollTabConfig {
   key: PayrollTab;
@@ -31,6 +32,11 @@ const TABS: PayrollTabConfig[] = [
     key: "positions",
     label: "ตำแหน่ง",
     icon: "ri-briefcase-4-line",
+  },
+  {
+    key: "reports",
+    label: "แบบนำส่ง/รายงาน",
+    icon: "ri-file-chart-line",
   },
 ];
 
@@ -159,6 +165,7 @@ export default function PayrollPage() {
         {activeTab === "employees" && <EmployeesSection />}
         {activeTab === "runs" && <PayrollRunSection />}
         {activeTab === "positions" && <PositionsSection />}
+        {activeTab === "reports" && <PayrollReportsSection />}
       </div>
     </div>
   );

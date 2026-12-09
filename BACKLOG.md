@@ -39,7 +39,13 @@
 - [x] **หน้ารายงาน** — `/reports` การ์ดสถิติ + กราฟแท่ง + ตาราง % มาเรียน + ปุ่ม CSV
 - [x] **หน้าการเงิน** — `/billing` 2 แท็บ: เงินเข้า (นักเรียน) และ ค่าตอบแทน (ครู) พร้อมปุ่มคำนวณจากเช็กชื่อ, full pagination ทั้งคู่
 - [x] **หน้าตั้งค่า** — `/settings` 3 แท็บ: วันหยุด (CRUD), เปลี่ยนรหัสผ่านของฉัน, ประวัติการใช้งาน (audit, admin)
-- [x] **หน้าเงินเดือนพนักงาน** — `/payroll` (admin) 3 แท็บ: พนักงาน (CRUD + ผูกบัญชีผู้ใช้), รอบจ่ายเงิน (สร้างรอบ/คำนวณสลิป/อนุมัติ/จ่าย/ยกเลิก + แก้รายสลิป + CSV), ตำแหน่ง (CRUD) — ทุกการกดยืนยันใช้ popup shadcn
+- [x] **หน้าเงินเดือนพนักงาน** — `/payroll` (admin) 4 แท็บ: พนักงาน, รอบจ่ายเงิน, ตำแหน่ง, แบบนำส่ง/รายงาน — ทุกการกดยืนยันใช้ popup shadcn
+- [x] **สมัครสมาชิกบริษัท (member registration)** — `POST /api/members/register` (transaction: users bcrypt จริง + employee_profiles + ประวัติเงินเดือน) + modal ฟอร์มครบ 5 ส่วน (บัญชี/ส่วนตัว/ติดต่อฉุกเฉิน/การจ้าง/ลดหย่อน) แทนปุ่มเพิ่มพนักงานเดิม
+- [x] **ค่าลดหย่อนแบบ ล.ย.01** — คู่สมรส/บุตร/บิดามารดา/ดอกเบี้ยบ้าน/ประกัน/ศึกษา/อื่น → ต่อเข้า engine ภ.ง.ด.1 (ลดภาษีสะสมจริง, มี unit test)
+- [x] **ประวัติการปรับเงินเดือน (effective-dated)** — ตาราง `employee_salary_history`, Generate เลือกเงินเดือนตามเดือนของรอบ, UI modal ไทม์ไลน์ + ฟิลด์วันมีผล/เหตุผลตอนแก้เงินเดือน
+- [x] **ไฟล์นำส่ง สปส.1-10 / ภ.ง.ด.1 / 1ก / 50 ทวิ** — endpoint รายงาน + แท็บ "แบบนำส่ง/รายงาน" (ตาราง + ยอดรวม + CSV + ใบ 50 ทวิพิมพ์ได้)
+- [x] **สลิปพิมพ์ได้ + พอร์ทัลสลิปตัวเอง** — `PaySlipSheet` (โหมดสลิป/50ทวิ, print CSS) ปุ่มในหน้ารอบจ่าย + `/payslips` (ทุก role ดูสลิป/ยอดปีของตัวเอง)
+- [x] **mockup ข้อมูลการเงิน 1 ปี** — migration `016_seed_finance_mock.sql`: พนักงาน 7 คน (รวมครูกฤตเงินเดือนประจำ) 12 รอบจ่าย 84 สลิป (integrity 0), ค่าตอบแทนครู มิ.ย.–ธ.ค., payments ธ.ค. — ผูก attendance จริง, formula ตรง engine (กดคำนวณซ้ำได้)
 - [x] **แก้ไขบันทึกผลเรียนจาก UI** — ปุ่ม "แก้ไข" ในหน้า lesson-logs ใช้ LessonLogFormModal โหมด edit
 - [x] **ลืมรหัสผ่านที่หน้า login** — โฟลว์ forgot → token → reset 3 ขั้นตอน
 - [ ] ลบหน้าทดลอง `frontend/src/app/test-upload/` เมื่อไม่ต้องใช้
@@ -49,7 +55,8 @@
 
 - `frontend/src/components/ImageUploader.tsx:40` ยังขึ้นข้อความ "Backend ยังไม่เปิด" ทั้งที่ `POST /upload` มีแล้ว
 - `golang.org/x/term`, `golang.org/x/sys` ถูก declare ใน `backend/go.mod` แต่ไม่ได้ใช้ (รัน `go mod tidy`)
-- ต้องรัน migration ใหม่: `go -C backend run ./cmd/migrate` เพื่อสร้างตาราง `payments`, `holidays`, `audit_logs`, `password_reset_tokens`, `teacher_payouts` (เครื่อง dev รันถึง 012 แล้ว)
+- ต้องรัน migration ใหม่: `go -C backend run ./cmd/migrate -seed` เพื่อสร้างตาราง + seed dev ถึง `016` (payments/holidays/audit_logs/password_reset_tokens, teacher_payouts, payroll, payroll_plus, member_registration, seed_finance_mock)
+- `migrations/016_seed_finance_mock.sql` = ข้อมูล mock การเงินทั้งระบบ (dev เท่านั้น) — ถ้าต้องการฐานข้อมูลโล่งให้ `docker compose down -v` แล้วรัน migration ใหม่โดยข้ามไฟล์ seed
 
 ## การตรวจสอบล่าสุด (2026-12-09)
 

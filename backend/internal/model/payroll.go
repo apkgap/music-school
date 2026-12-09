@@ -37,6 +37,27 @@ type EmployeeProfile struct {
 	BankAccount    *string `json:"bank_account,omitempty"`
 	Notes          *string `json:"notes,omitempty"`
 	UserActive     bool    `json:"user_is_active"`
+
+	DepSpouse      int     `json:"dep_spouse"`
+	DepChildren    int     `json:"dep_children"`
+	DepParents     int     `json:"dep_parents"`
+	AllowHousing   float64 `json:"allow_housing"`
+	AllowInsurance float64 `json:"allow_insurance"`
+	AllowEducation float64 `json:"allow_education"`
+	AllowOther     float64 `json:"allow_other"`
+
+	NationalID            *string `json:"national_id,omitempty"`
+	BirthDate             *string `json:"birth_date,omitempty"`
+	Gender                *string `json:"gender,omitempty"`
+	Address               *string `json:"address,omitempty"`
+	Subdistrict           *string `json:"subdistrict,omitempty"`
+	District              *string `json:"district,omitempty"`
+	Province              *string `json:"province,omitempty"`
+	PostalCode            *string `json:"postal_code,omitempty"`
+	EmergencyName         *string `json:"emergency_name,omitempty"`
+	EmergencyPhone        *string `json:"emergency_phone,omitempty"`
+	EmergencyRelationship *string `json:"emergency_relationship,omitempty"`
+
 	CreatedAt      time.Time `json:"created_at"`
 	UpdatedAt      time.Time `json:"updated_at"`
 }
@@ -53,6 +74,39 @@ type UpsertEmployeeRequest struct {
 	BankName       *string  `json:"bank_name,omitempty"`
 	BankAccount    *string  `json:"bank_account,omitempty"`
 	Notes          *string  `json:"notes,omitempty"`
+
+	DepSpouse      *int     `json:"dep_spouse,omitempty"`
+	DepChildren    *int     `json:"dep_children,omitempty"`
+	DepParents     *int     `json:"dep_parents,omitempty"`
+	AllowHousing   *float64 `json:"allow_housing,omitempty"`
+	AllowInsurance *float64 `json:"allow_insurance,omitempty"`
+	AllowEducation *float64 `json:"allow_education,omitempty"`
+	AllowOther     *float64 `json:"allow_other,omitempty"`
+
+	SalaryEffectiveFrom *string `json:"salary_effective_from,omitempty"` // YYYY-MM-DD; defaults today
+	SalaryReason        *string `json:"salary_reason,omitempty"`
+
+	NationalID            *string `json:"national_id,omitempty"`
+	BirthDate             *string `json:"birth_date,omitempty"`
+	Gender                *string `json:"gender,omitempty"`
+	Address               *string `json:"address,omitempty"`
+	Subdistrict           *string `json:"subdistrict,omitempty"`
+	District              *string `json:"district,omitempty"`
+	Province              *string `json:"province,omitempty"`
+	PostalCode            *string `json:"postal_code,omitempty"`
+	EmergencyName         *string `json:"emergency_name,omitempty"`
+	EmergencyPhone        *string `json:"emergency_phone,omitempty"`
+	EmergencyRelationship *string `json:"emergency_relationship,omitempty"`
+}
+
+// SalaryChange is one effective-dated entry in an employee's salary history.
+type SalaryChange struct {
+	ID            string    `json:"id"`
+	BaseSalary    float64   `json:"base_salary"`
+	EffectiveFrom string    `json:"effective_from"`
+	Reason        *string   `json:"reason,omitempty"`
+	ChangedByName *string   `json:"changed_by_name,omitempty"`
+	CreatedAt     time.Time `json:"created_at"`
 }
 
 // PayrollRun is one monthly payroll cycle with aggregated totals.
@@ -142,4 +196,43 @@ type UpdatePayslipRequest struct {
 	OtherEarnings   *float64 `json:"other_earnings,omitempty"`
 	OtherDeductions *float64 `json:"other_deductions,omitempty"`
 	Note            *string  `json:"note,omitempty"`
+}
+
+// SSReportRow is one line of the monthly สปส.1-10 contribution filing.
+type SSReportRow struct {
+	EmployeeID   string  `json:"employee_id"`
+	EmployeeName string  `json:"employee_name"`
+	WageActual   float64 `json:"wage_actual"`
+	WageBase     float64 `json:"wage_base"`
+	SSEmployee   float64 `json:"ss_employee"`
+	SSEmployer   float64 `json:"ss_employer"`
+}
+
+// SSReport is the monthly สปส.1-10 filing payload: one row per employee of
+// the period's non-voided run plus that run's status (nil when the period
+// has no payroll run yet).
+type SSReport struct {
+	Rows      []SSReportRow `json:"rows"`
+	RunStatus *string       `json:"run_status"`
+}
+
+// WithholdingRow is one line of the ภ.ง.ด.1 / ภ.ง.ด.1ก filing.
+type WithholdingRow struct {
+	EmployeeID   string  `json:"employee_id"`
+	EmployeeName string  `json:"employee_name"`
+	Income       float64 `json:"income"`
+	Tax          float64 `json:"tax"`
+}
+
+// AnnualIncomeRow is the 50 ทวิ aggregate of one employee for a year.
+type AnnualIncomeRow struct {
+	EmployeeID    string  `json:"employee_id"`
+	EmployeeName  string  `json:"employee_name"`
+	TaxableIncome float64 `json:"taxable_income"`
+	ExemptIncome  float64 `json:"exempt_income"` // per diem reimbursements
+	TaxPaid       float64 `json:"tax_paid"`
+	SSEmployee    float64 `json:"ss_employee"`
+	PVDEmployee   float64 `json:"pvd_employee"`
+	OtherDeduct   float64 `json:"other_deductions"`
+	MonthsPaid    int     `json:"months_paid"`
 }

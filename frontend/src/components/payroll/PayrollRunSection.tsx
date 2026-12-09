@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import Modal from "@/components/Modal";
 import PageSkeleton from "@/components/PageSkeleton";
 import Pagination from "@/components/Pagination";
+import PaySlipSheet from "@/components/payroll/PaySlipSheet";
 import DatePicker from "@/components/ui/DatePicker";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
 import { Badge } from "@/components/ui/badge";
@@ -237,6 +238,7 @@ export default function PayrollRunSection() {
   const [detailError, setDetailError] = useState<string | null>(null);
   const [slipDrafts, setSlipDrafts] = useState<Record<string, SlipDraft>>({});
   const [savingSlipId, setSavingSlipId] = useState<string | null>(null);
+  const [printSlip, setPrintSlip] = useState<Payslip | null>(null);
 
   const loadRuns = useCallback(async () => {
     setLoading(true);
@@ -1171,6 +1173,21 @@ export default function PayrollRunSection() {
                         >
                           {slip.position_name || "-"}
                         </p>
+                        <Button
+                          id={`music-school-payroll-run-slip-print-btn-${slip.id}`}
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={() => setPrintSlip(slip)}
+                          className="music-school-payroll-run__slip-print-btn -ml-2 mt-0.5 h-7 gap-1 px-2 text-[11px] text-[#6b6e7f] hover:text-[#f5f5f5] lg:text-xs"
+                        >
+                          <i
+                            id={`music-school-payroll-run-slip-print-icon-${slip.id}`}
+                            className="music-school-payroll-run__slip-print-icon ri-printer-line"
+                            aria-hidden="true"
+                          />
+                          สลิป
+                        </Button>
                       </TableCell>
                       <TableCell
                         id={`music-school-payroll-run-slip-cell-base-${slip.id}`}
@@ -1304,6 +1321,57 @@ export default function PayrollRunSection() {
               className="music-school-payroll-run__detail-close-btn h-9 border-[#1e2028] text-[#9a9cae]"
             >
               ปิด
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        open={printSlip !== null}
+        title={
+          printSlip
+            ? `สลิปเงินเดือน — ${printSlip.employee_name}`
+            : "สลิปเงินเดือน"
+        }
+        onClose={() => setPrintSlip(null)}
+        maxWidthClass="max-w-2xl"
+      >
+        <div
+          id="music-school-payroll-run-print-wrap"
+          className="music-school-payroll-run__print-wrap space-y-4"
+        >
+          {printSlip && detailRun && (
+            <PaySlipSheet
+              mode="slip"
+              payslip={printSlip}
+              periodLabel={`งวด ${periodLabel(detailRun)}`}
+            />
+          )}
+          <div
+            id="music-school-payroll-run-print-actions"
+            className="music-school-payroll-run__print-actions flex justify-end gap-2 border-t border-[#1e2028] pt-4"
+          >
+            <Button
+              id="music-school-payroll-run-print-close-btn"
+              type="button"
+              variant="outline"
+              onClick={() => setPrintSlip(null)}
+              className="music-school-payroll-run__print-close-btn h-9 border-[#1e2028] text-[#9a9cae]"
+            >
+              ปิด
+            </Button>
+            <Button
+              id="music-school-payroll-run-print-btn"
+              type="button"
+              onClick={() => window.print()}
+              className="music-school-payroll-run__print-btn h-9 gap-1.5"
+            >
+              <i
+                id="music-school-payroll-run-print-icon"
+                className="music-school-payroll-run__print-icon ri-printer-line"
+                aria-hidden="true"
+              />
+              พิมพ์
             </Button>
           </div>
         </div>

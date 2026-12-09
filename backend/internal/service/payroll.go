@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
+	"strconv"
 	"strings"
 	"time"
 
@@ -129,9 +131,35 @@ func (s *PayrollService) UpsertEmployee(ctx context.Context, actorID string, req
 	if role == "student" {
 		return model.EmployeeProfile{}, fmt.Errorf("%w: students cannot be payroll employees", ErrInvalidInput)
 	}
+	effectiveFrom := time.Now().UTC().Format("2006-01-02")
+	if req.SalaryEffectiveFrom != nil && strings.TrimSpace(*req.SalaryEffectiveFrom) != "" {
+		ef := strings.TrimSpace(*req.SalaryEffectiveFrom)
+		if _, err := time.Parse("2006-01-02", ef); err != nil {
+			return model.EmployeeProfile{}, fmt.Errorf("%w: salary_effective_from must be YYYY-MM-DD", ErrInvalidInput)
+		}
+		effectiveFrom = ef
+	}
+	// Capture the previous salary before the upsert so a changed base can be
+	// appended to the effective-dated history (migration 014).
+	previous, prevErr := s.repo.GetEmployeeByUserID(ctx, req.UserID)
+	isNew := false
+	if errors.Is(prevErr, repository.ErrEmployeeProfileNotFound) {
+		isNew = true
+	} else if prevErr != nil {
+		return model.EmployeeProfile{}, prevErr
+	}
 	saved, err := s.repo.UpsertEmployee(ctx, req)
 	if err != nil {
 		return model.EmployeeProfile{}, err
+	}
+	if isNew || math.Abs(previous.BaseSalary-req.BaseSalary) > 0.004 {
+		reason := "ปรับปรุงเงินเดือน"
+		if req.SalaryReason != nil && strings.TrimSpace(*req.SalaryReason) != "" {
+			reason = strings.TrimSpace(*req.SalaryReason)
+		}
+		if err := s.repo.InsertSalaryChange(ctx, req.UserID, req.BaseSalary, effectiveFrom, &reason, actorID); err != nil {
+			return model.EmployeeProfile{}, fmt.Errorf("record salary change: %w", err)
+		}
 	}
 	s.auditRepo.Record(ctx, actorID, "employee_profile.upsert", "employee_profile", &saved.ID, map[string]any{
 		"user_id":     saved.UserID,
@@ -242,26 +270,35 @@ func (s *PayrollService) Generate(ctx context.Context, actorID, runID string) ([
 	if err != nil {
 		return nil, err
 	}
+	// Base pay comes from the salary history entry in force at the end of
+	// the run period, so mid-year raises land in the right month; profiles
+	// without any history yet fall back to their current salary.
+	periodEnd := time.Date(run.PeriodYear, time.Month(run.PeriodMonth), 1, 12, 0, 0, 0, time.UTC).AddDate(0, 1, -1)
 	out := make([]model.Payslip, 0, len(employees))
 	for _, emp := range employees {
 		ytd, err := s.repo.YTDForEmployee(ctx, emp.UserID, run.PeriodYear, run.PeriodMonth)
 		if err != nil {
 			return nil, err
 		}
+		base, ok := s.repo.SalaryAt(ctx, emp.UserID, periodEnd)
+		if !ok {
+			base = emp.BaseSalary
+		}
 		vars := keep[emp.UserID]
 		in := PaySlipInput{
 			Year: run.PeriodYear, Month: run.PeriodMonth,
-			BaseSalary: emp.BaseSalary, Overtime: vars.overtime,
+			BaseSalary: base, Overtime: vars.overtime,
 			ShiftAllowance: vars.shift, Commission: vars.commission,
 			Bonus: vars.bonus, PerDiem: vars.perDiem, OtherEarnings: vars.other,
 			OtherDeductions: vars.otherDeduct,
 			Insured:         emp.Insured, PVDRate: emp.PVDRate,
-			YTDRegular: ytd.Regular, YTDSpecial: ytd.Special, YTDTax: ytd.Tax,
+			ExtraAllowances: annualExtraAllowances(emp),
+			YTDRegular:      ytd.Regular, YTDSpecial: ytd.Special, YTDTax: ytd.Tax,
 		}
 		amts := computePaySlip(in)
 		slip := model.Payslip{
 			EmployeeID: emp.UserID, EmployeeName: emp.FullName,
-			BaseSalary: emp.BaseSalary, Overtime: vars.overtime, ShiftAllowance: vars.shift,
+			BaseSalary: base, Overtime: vars.overtime, ShiftAllowance: vars.shift,
 			Commission: vars.commission, Bonus: vars.bonus, PerDiem: vars.perDiem,
 			OtherEarnings: vars.other, TotalEarnings: amts.TotalEarnings,
 			SSEmployee: amts.SSEmployee, PVDEmployee: amts.PVDEmployee, TaxAmount: amts.Tax,
@@ -333,6 +370,7 @@ func (s *PayrollService) UpdatePayslip(ctx context.Context, actorID, id string, 
 		Bonus: slip.Bonus, PerDiem: slip.PerDiem, OtherEarnings: slip.OtherEarnings,
 		OtherDeductions: slip.OtherDeductions,
 		Insured: profile.Insured, PVDRate: profile.PVDRate,
+		ExtraAllowances: annualExtraAllowances(profile),
 		YTDRegular: ytd.Regular, YTDSpecial: ytd.Special, YTDTax: ytd.Tax,
 	})
 	slip.TotalEarnings = amts.TotalEarnings
@@ -395,4 +433,118 @@ func (s *PayrollService) RunAction(ctx context.Context, actorID, runID string, r
 // MyPayslips returns the caller's own recent slips.
 func (s *PayrollService) MyPayslips(ctx context.Context, userID string) ([]model.Payslip, error) {
 	return s.repo.ListEmployeeSlips(ctx, userID, 24)
+}
+
+// --------------------------------------------------------------------------
+// Salary history & statutory reports
+// --------------------------------------------------------------------------
+
+// parseReportYear parses a ?year= query value.
+func parseReportYear(value string) (int, error) {
+	year, err := strconv.Atoi(strings.TrimSpace(value))
+	if err != nil || year < 2000 || year > 2100 {
+		return 0, fmt.Errorf("%w: year must be between 2000 and 2100", ErrInvalidInput)
+	}
+	return year, nil
+}
+
+// parseReportMonth parses a ?month= query value.
+func parseReportMonth(value string) (int, error) {
+	month, err := strconv.Atoi(strings.TrimSpace(value))
+	if err != nil || month < 1 || month > 12 {
+		return 0, fmt.Errorf("%w: month must be between 1 and 12", ErrInvalidInput)
+	}
+	return month, nil
+}
+
+// SalaryHistory returns one employee's effective-dated salary changes.
+func (s *PayrollService) SalaryHistory(ctx context.Context, userID string) ([]model.SalaryChange, error) {
+	if err := validateUUID(userID, "user_id"); err != nil {
+		return nil, err
+	}
+	return s.repo.ListSalaryHistory(ctx, userID)
+}
+
+// ReportSocial builds the monthly สปส.1-10 filing for one period from the
+// stored payslip snapshot. An empty row set with a nil run status simply
+// means the period has no payroll run yet; a voided run yields no rows.
+func (s *PayrollService) ReportSocial(ctx context.Context, yearValue, monthValue string) (model.SSReport, error) {
+	year, err := parseReportYear(yearValue)
+	if err != nil {
+		return model.SSReport{}, err
+	}
+	month, err := parseReportMonth(monthValue)
+	if err != nil {
+		return model.SSReport{}, err
+	}
+	status, err := s.repo.GetPeriodRunStatus(ctx, year, month)
+	if err != nil {
+		return model.SSReport{}, err
+	}
+	rows, err := s.repo.ListSSReportRows(ctx, year, month)
+	if err != nil {
+		return model.SSReport{}, err
+	}
+	_, ceiling, _ := ssLimits(year)
+	for i := range rows {
+		rows[i].WageBase = math.Min(rows[i].WageBase, ceiling)
+	}
+	return model.SSReport{Rows: rows, RunStatus: status}, nil
+}
+
+// ReportWithholding builds the ภ.ง.ด.1 monthly lines (scope "pnd1": one
+// month, only employees with assessable income) or the ภ.ง.ด.1ก annual
+// summary (scope "pnd1k": whole-year sums for every employee paid, even
+// those with zero withholding).
+func (s *PayrollService) ReportWithholding(ctx context.Context, yearValue, monthValue, scope string) ([]model.WithholdingRow, error) {
+	year, err := parseReportYear(yearValue)
+	if err != nil {
+		return nil, err
+	}
+	switch strings.ToLower(strings.TrimSpace(scope)) {
+	case "pnd1":
+		month, err := parseReportMonth(monthValue)
+		if err != nil {
+			return nil, err
+		}
+		rows, err := s.repo.ListWithholdingMonth(ctx, year, month)
+		if err != nil {
+			return nil, err
+		}
+		// A filing only lists employees who actually received assessable
+		// income in the month.
+		out := make([]model.WithholdingRow, 0, len(rows))
+		for _, row := range rows {
+			if row.Income > 0 {
+				out = append(out, row)
+			}
+		}
+		return out, nil
+	case "pnd1k":
+		return s.repo.ListWithholdingYear(ctx, year)
+	default:
+		return nil, fmt.Errorf("%w: scope must be pnd1 or pnd1k", ErrInvalidInput)
+	}
+}
+
+// ReportAnnual builds the 50 ทวิ per-employee annual income aggregates for
+// every employee paid during the year.
+func (s *PayrollService) ReportAnnual(ctx context.Context, yearValue string) ([]model.AnnualIncomeRow, error) {
+	year, err := parseReportYear(yearValue)
+	if err != nil {
+		return nil, err
+	}
+	return s.repo.ListAnnualIncome(ctx, year, "")
+}
+
+// MyAnnualIncome returns the same 50 ทวิ aggregate scoped to one employee.
+func (s *PayrollService) MyAnnualIncome(ctx context.Context, userID, yearValue string) ([]model.AnnualIncomeRow, error) {
+	year, err := parseReportYear(yearValue)
+	if err != nil {
+		return nil, err
+	}
+	if err := validateUUID(userID, "user_id"); err != nil {
+		return nil, err
+	}
+	return s.repo.ListAnnualIncome(ctx, year, userID)
 }

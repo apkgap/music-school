@@ -1,6 +1,10 @@
 package service
 
-import "math"
+import (
+	"math"
+
+	"music-school-backend/internal/model"
+)
 
 // Thai statutory payroll engine (ภ.ง.ด.1 / ประกันสังคม ม.33 / กบช. PVD).
 //
@@ -14,9 +18,10 @@ import "math"
 //   - เบี้ยเลี้ยงเดินทาง (per_diem) is treated as bona-fide reimbursement:
 //     paid in net but excluded from the PIT base and from the social-security
 //     wage, per ม.42(1). Flat "per diem" abuse is out of scope.
-//   - Annual allowance layers: SS actual (<= ceiling x rate x 12) and PVD first
-//     10,000 deduction layer. Employee-specific ลดหย่อน ( spouse/children/
-//     interests via ล.ย.01 ) are not modelled yet.
+//   - Annual allowance layers: personal 60,000, social-security actual
+//     (<= ceiling x rate x 12), PVD first 10,000 layer, and the employee's
+//     own ลดหย่อน from แบบ ล.ย.01 (spouse/children/parents plus capped
+//     housing/insurance/education/other allowances) supplied per slip.
 
 type payBand struct {
 	top  float64
@@ -100,6 +105,12 @@ type PaySlipInput struct {
 	Insured  bool
 	PVDRate  float64 // percent, 0 or 2-15
 
+	// ExtraAllowances is the annual value of employee-declared deductions
+	// (แบบ ล.ย.01: spouse/children/parents/housing/insurance/education/other)
+	// already capped per rule by the caller; added on top of the standard
+	// 60,000 personal + social-security + PVD layers.
+	ExtraAllowances float64
+
 	// YTD state from earlier payslips of the same calendar year,
 	// excluding the period being computed.
 	YTDRegular float64 // regular pay items (base+shift) paid so far
@@ -163,9 +174,10 @@ func computePaySlip(in PaySlipInput) PaySlipAmounts {
 		ssAllowance = ssCeil * ssRateY * 12
 	}
 	pvdAllowance := math.Min(in.PVDRate/100*regular*12, 10_000)
+	extraAllowance := math.Max(0, in.ExtraAllowances)
 
 	expense := func(annual float64) float64 { return math.Min(annual*0.5, 100_000) }
-	allowances := func() float64 { return 60_000 + ssAllowance + pvdAllowance }
+	allowances := func() float64 { return 60_000 + ssAllowance + pvdAllowance + extraAllowance }
 
 	taxRegularOnly := annualTaxOnNet(in.Year,
 		math.Max(0, regular*12-expense(regular*12)-allowances()))
@@ -191,4 +203,22 @@ func computePaySlip(in PaySlipInput) PaySlipAmounts {
 	out.YTDSpecial = round2(newSpecial)
 	out.YTDTax = round2(in.YTDTax + out.Tax)
 	return out
+}
+
+// annualExtraAllowances converts an employee's แบบ ล.ย.01 declarations into
+// the annual deduction value fed to the withholding engine (บาท/ปี):
+//   - spouse 60,000; children 30,000 each; parents 30,000 each
+//   - housing and medical/insurance allowances capped at 100,000 each
+//   - education and other declared allowances at actual value
+//
+// The engine adds this on top of the personal 60,000, social-security and
+// PVD layers it already grants, so callers must not double-count those.
+func annualExtraAllowances(emp model.EmployeeProfile) float64 {
+	total := float64(emp.DepSpouse)*60_000 +
+		float64(emp.DepChildren)*30_000 +
+		float64(emp.DepParents)*30_000
+	total += math.Min(emp.AllowHousing, 100_000)
+	total += math.Min(emp.AllowInsurance, 100_000)
+	total += emp.AllowEducation + emp.AllowOther
+	return total
 }

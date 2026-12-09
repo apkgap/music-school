@@ -330,6 +330,27 @@ export interface EmployeeProfile {
   bank_account?: string | null;
   notes?: string | null;
   user_is_active: boolean;
+
+  dep_spouse: number;
+  dep_children: number;
+  dep_parents: number;
+  allow_housing: number;
+  allow_insurance: number;
+  allow_education: number;
+  allow_other: number;
+
+  national_id?: string | null;
+  birth_date?: string | null;
+  gender?: string | null;
+  address?: string | null;
+  subdistrict?: string | null;
+  district?: string | null;
+  province?: string | null;
+  postal_code?: string | null;
+  emergency_name?: string | null;
+  emergency_phone?: string | null;
+  emergency_relationship?: string | null;
+
   created_at: string;
   updated_at: string;
 }
@@ -400,6 +421,84 @@ export interface UpdatePayslipPayload {
   other_earnings?: number;
   other_deductions?: number;
   note?: string;
+}
+
+export interface SalaryChange {
+  id: string;
+  base_salary: number;
+  effective_from: string; // YYYY-MM-DD
+  reason?: string | null;
+  changed_by_name?: string | null;
+  created_at: string;
+}
+
+export interface MemberRegistrationPayload {
+  full_name: string;
+  email: string;
+  username?: string;
+  password: string;
+  phone?: string;
+  role: "staff" | "teacher" | "admin";
+  national_id?: string;
+  birth_date?: string;
+  gender?: "male" | "female" | "other";
+  address?: string;
+  subdistrict?: string;
+  district?: string;
+  province?: string;
+  postal_code?: string;
+  emergency_name?: string;
+  emergency_phone?: string;
+  emergency_relationship?: string;
+  position_id?: string;
+  hire_date: string;
+  employment_type: EmploymentType;
+  base_salary: number;
+  pvd_rate: number;
+  insured: boolean;
+  bank_name?: string;
+  bank_account?: string;
+  notes?: string;
+  dep_spouse?: number;
+  dep_children?: number;
+  dep_parents?: number;
+  allow_housing?: number;
+  allow_insurance?: number;
+  allow_education?: number;
+  allow_other?: number;
+}
+
+export interface MemberRegistrationResult {
+  user: User;
+  employee: EmployeeProfile;
+}
+
+export interface SSReportRow {
+  employee_id: string;
+  employee_name: string;
+  wage_actual: number;
+  wage_base: number;
+  ss_employee: number;
+  ss_employer: number;
+}
+
+export interface WithholdingRow {
+  employee_id: string;
+  employee_name: string;
+  income: number;
+  tax: number;
+}
+
+export interface AnnualIncomeRow {
+  employee_id: string;
+  employee_name: string;
+  taxable_income: number;
+  exempt_income: number;
+  tax_paid: number;
+  ss_employee: number;
+  pvd_employee: number;
+  other_deductions: number;
+  months_paid: number;
 }
 
 export interface Holiday {

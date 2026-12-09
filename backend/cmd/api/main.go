@@ -73,6 +73,10 @@ func main() {
 	payrollSvc := service.NewPayrollService(payrollRepo, auditRepo)
 	payrollHandler := handler.NewPayrollHandler(payrollSvc)
 
+	memberRepo := repository.NewMemberRepository(pool)
+	memberSvc := service.NewMemberService(memberRepo, auditRepo)
+	memberHandler := handler.NewMemberHandler(memberSvc)
+
 	holidaySvc := service.NewHolidayService(holidayRepo, auditRepo)
 	holidayHandler := handler.NewHolidayHandler(holidaySvc)
 
@@ -182,6 +186,7 @@ func main() {
 			admin.Get("/employees", payrollHandler.ListEmployees)
 			admin.Post("/employees", payrollHandler.UpsertEmployee)
 			admin.Delete("/employees/{userId}", payrollHandler.DeleteEmployee)
+			admin.Post("/members/register", memberHandler.Register)
 			admin.Get("/payroll/runs", payrollHandler.ListRuns)
 			admin.Post("/payroll/runs", payrollHandler.CreateRun)
 			admin.Get("/payroll/runs/{id}", payrollHandler.GetRun)
@@ -189,6 +194,11 @@ func main() {
 			admin.Post("/payroll/runs/{id}/action", payrollHandler.RunAction)
 			admin.Patch("/payroll/payslips/{id}", payrollHandler.UpdatePayslip)
 			r.Get("/payroll/my-payslips", payrollHandler.MyPayslips)
+			admin.Get("/employees/{userId}/salary-history", payrollHandler.SalaryHistory)
+			admin.Get("/payroll/reports/social-security", payrollHandler.ReportSocial)
+			admin.Get("/payroll/reports/withholding", payrollHandler.ReportWithholding)
+			admin.Get("/payroll/reports/annual-income", payrollHandler.ReportAnnual)
+			r.Get("/payroll/my-annual-income", payrollHandler.MyAnnual)
 			r.Get("/holidays", holidayHandler.List)
 			admin.Post("/holidays", holidayHandler.Create)
 			admin.Put("/holidays/{id}", holidayHandler.Update)
