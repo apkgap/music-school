@@ -100,6 +100,7 @@ func main() {
 	r.Use(middleware.RealIP)
 	r.Use(middleware.Logger)
 	r.Use(middleware.Recoverer)
+	r.Use(middleware.Compress(5, "application/json", "text/csv", "text/plain"))
 	r.Use(cors.Handler(cors.Options{
 		AllowedOrigins:   cfg.CORSAllowedOrigins,
 		AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
@@ -225,8 +226,13 @@ func main() {
 	})
 
 	// Static file server for uploaded images: GET /uploads/{subpath}
+	// Paths are UUID-named and written once, so they are immutable and safe
+	// to cache aggressively; HTML/JSON still revalidate normally.
 	fileServer := http.FileServer(http.Dir(cfg.UploadDir))
-	r.Handle("/uploads/*", http.StripPrefix("/uploads/", fileServer))
+	r.Handle("/uploads/*", http.StripPrefix("/uploads/", http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+		fileServer.ServeHTTP(w, req)
+	})))
 
 	srv := &http.Server{
 		Addr:              ":" + cfg.AppPort,

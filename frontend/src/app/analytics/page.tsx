@@ -11,12 +11,38 @@ import {
   YAxis,
 } from "recharts";
 import PageSkeleton from "@/components/PageSkeleton";
+import dynamic from "next/dynamic";
 import EnrollmentHeatmap from "@/components/analytics/EnrollmentHeatmap";
-import ScheduleHeatmap from "@/components/analytics/ScheduleHeatmap";
-import CourseBreakdown from "@/components/analytics/CourseBreakdown";
-import StudentInsights from "@/components/analytics/StudentInsights";
-import FinanceAnalyticsSection from "@/components/reports/FinanceAnalyticsSection";
-import StaffAnalyticsSection from "@/components/reports/StaffAnalyticsSection";
+
+const ScheduleHeatmap = dynamic(() => import("@/components/analytics/ScheduleHeatmap"), {
+  ssr: false,
+  loading: () => <ChartChunkSkeleton />,
+});
+const CourseBreakdown = dynamic(() => import("@/components/analytics/CourseBreakdown"), {
+  ssr: false,
+  loading: () => <ChartChunkSkeleton />,
+});
+const StudentInsights = dynamic(() => import("@/components/analytics/StudentInsights"), {
+  ssr: false,
+  loading: () => <ChartChunkSkeleton />,
+});
+const FinanceAnalyticsSection = dynamic(() => import("@/components/reports/FinanceAnalyticsSection"), {
+  ssr: false,
+  loading: () => <ChartChunkSkeleton />,
+});
+const StaffAnalyticsSection = dynamic(() => import("@/components/reports/StaffAnalyticsSection"), {
+  ssr: false,
+  loading: () => <ChartChunkSkeleton />,
+});
+
+function ChartChunkSkeleton() {
+  return (
+    <div
+      id="music-school-dash-chunk-skeleton"
+      className="music-school-dash__chunk-skeleton h-40 animate-pulse rounded-xl bg-[#15171e]"
+    />
+  );
+}
 import { Card } from "@/components/ui/card";
 import {
   ChartContainer,
