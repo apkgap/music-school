@@ -948,7 +948,9 @@ export default function EnrollmentHeatmap({
                   >
                     <div
                       id={`music-school-dash-enroll-year-enroll-line-${item.year}`}
-                      className="music-school-dash-enroll__year-enroll-line flex items-center gap-2"
+                      className={`music-school-dash-enroll__year-enroll-line flex items-center gap-2 transition-opacity ${
+                        metric === "revenue" ? "opacity-30" : ""
+                      }`}
                     >
                       <span
                         id={`music-school-dash-enroll-year-enroll-caption-${item.year}`}
@@ -975,7 +977,9 @@ export default function EnrollmentHeatmap({
                     </div>
                     <div
                       id={`music-school-dash-enroll-year-revenue-line-${item.year}`}
-                      className="music-school-dash-enroll__year-revenue-line flex items-center gap-2"
+                      className={`music-school-dash-enroll__year-revenue-line flex items-center gap-2 transition-opacity ${
+                        metric === "activity" ? "opacity-30" : ""
+                      }`}
                     >
                       <span
                         id={`music-school-dash-enroll-year-revenue-caption-${item.year}`}
@@ -989,7 +993,9 @@ export default function EnrollmentHeatmap({
                       >
                         <div
                           id={`music-school-dash-enroll-year-revenue-bar-${item.year}`}
-                          className="music-school-dash-enroll__year-revenue-bar h-full rounded-full bg-[#d9f9e7] transition-all duration-300"
+                          className={`music-school-dash-enroll__year-revenue-bar h-full rounded-full transition-all duration-300 ${
+                            metric === "revenue" ? "bg-[#f6c000]" : "bg-[#d9f9e7]"
+                          }`}
                           style={{ width: `${Math.max(revenuePct, 2)}%` }}
                         />
                       </div>
