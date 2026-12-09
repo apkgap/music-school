@@ -47,8 +47,10 @@ import type {
   UserRole,
 } from "@/types/models";
 
+// Empty/"" means same-origin (e.g. Vercel services rewrites route /api and
+// /uploads to the backend on the same domain); unset falls back to local dev.
 const API_BASE_URL = (
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080"
+  process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8080"
 ).replace(/\/+$/, "");
 
 export function getApiBaseUrl(): string {

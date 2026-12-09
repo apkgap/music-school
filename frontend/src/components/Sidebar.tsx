@@ -322,7 +322,7 @@ export default function Sidebar({ mobileOpen = false, onClose, currentUser, onLo
               id="music-school-sidebar-env-url"
               className="music-school-sidebar__env-url mt-0.5 truncate font-mono text-xs lg:text-sm"
             >
-              {process.env.NEXT_PUBLIC_API_URL || "http://localhost:8080"}
+              {process.env.NEXT_PUBLIC_API_URL?.trim() ? process.env.NEXT_PUBLIC_API_URL : "same-origin (/api, /uploads)"}
             </p>
           </div>
         </div>

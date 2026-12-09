@@ -34,7 +34,12 @@ func Load() (*Config, error) {
 	}
 
 	appEnv := getEnvOrDefault("APP_ENV", "development")
-	appPort := getEnvOrDefault("APP_PORT", "8080")
+	// PORT wins so serverless platforms (Vercel) that inject PORT bind correctly;
+	// APP_PORT remains the local/docker default.
+	appPort := getEnvOrDefault("PORT", "")
+	if appPort == "" {
+		appPort = getEnvOrDefault("APP_PORT", "8080")
+	}
 	uploadDir := filepath.Clean(getEnvOrDefault("UPLOAD_DIR", "./uploads"))
 
 	corsRaw := getEnvOrDefault("CORS_ALLOWED_ORIGINS", "http://localhost:3000")
