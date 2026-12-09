@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Modal from "@/components/Modal";
 import PageSkeleton from "@/components/PageSkeleton";
 import { useConfirm } from "@/components/ui/ConfirmDialog";
-import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -324,13 +324,34 @@ export default function PositionsSection() {
                     id={`music-school-payroll-position-cell-status-${_idx}`}
                     className="music-school-payroll-position__cell-3 whitespace-nowrap"
                   >
-                    <Badge
-                      id={`music-school-payroll-position-status-badge-${position.id}`}
-                      variant={position.is_active ? "success" : "secondary"}
-                      className="music-school-payroll-position__status-badge"
+                    <div
+                      id={`music-school-payroll-position-status-row-${position.id}`}
+                      className="music-school-payroll-position__status-row flex items-center gap-2"
                     >
-                      {position.is_active ? "ใช้งาน" : "ปิดใช้งาน"}
-                    </Badge>
+                      <Switch
+                        id={`music-school-payroll-position-toggle-${position.id}`}
+                        checked={position.is_active}
+                        disabled={togglingId === position.id}
+                        onCheckedChange={() => void handleToggleActive(position)}
+                        aria-label={
+                          position.is_active
+                            ? `ปิดใช้งานตำแหน่ง ${position.name}`
+                            : `เปิดใช้งานตำแหน่ง ${position.name}`
+                        }
+                      />
+                      <span
+                        id={`music-school-payroll-position-status-text-${position.id}`}
+                        className={`music-school-payroll-position__status-text text-xs lg:text-sm ${
+                          position.is_active ? "text-[#17c653]" : "text-[#6b6e7f]"
+                        }`}
+                      >
+                        {togglingId === position.id
+                          ? "กำลังเปลี่ยน..."
+                          : position.is_active
+                            ? "ใช้งาน"
+                            : "ปิดใช้งาน"}
+                      </span>
+                    </div>
                   </TableCell>
                   <TableCell
                     id={`music-school-payroll-position-cell-actions-${_idx}`}
@@ -348,24 +369,6 @@ export default function PositionsSection() {
                         aria-hidden="true"
                       />{" "}
                       แก้ไข
-                    </button>
-                    <button
-                      id={`music-school-payroll-position-toggle-${position.id}`}
-                      type="button"
-                      disabled={togglingId === position.id}
-                      onClick={() => void handleToggleActive(position)}
-                      className="music-school-payroll-position__toggle-btn mr-2 rounded-md border border-[#f6c000]/40 px-2.5 py-1 text-xs font-normal text-[#f6c000] transition hover:bg-[#f6c000]/10 disabled:cursor-not-allowed disabled:opacity-50 lg:text-sm"
-                    >
-                      <i
-                        id={`music-school-payroll-position-toggle-icon-${position.id}`}
-                        className="music-school-payroll-position__toggle-icon ri-toggle-line"
-                        aria-hidden="true"
-                      />{" "}
-                      {togglingId === position.id
-                        ? "กำลังเปลี่ยน..."
-                        : position.is_active
-                          ? "ปิดใช้งาน"
-                          : "เปิดใช้งาน"}
                     </button>
                     <button
                       id={`music-school-payroll-position-delete-${position.id}`}
