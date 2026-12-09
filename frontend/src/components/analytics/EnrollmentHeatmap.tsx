@@ -223,13 +223,19 @@ export default function EnrollmentHeatmap({
       { length: weekCount * 7 },
       (_, index) => addDaysUTC(start, index)
     );
-    const ticks: { monthIndex: number; column: number; label: string }[] = [];
+    const ticks: {
+      monthIndex: number;
+      column: number;
+      label: string;
+      key: string;
+    }[] = [];
     const cursor = new Date(
       Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), 1)
     );
     while (cursor.getTime() <= last.getTime()) {
       ticks.push({
         monthIndex: cursor.getUTCMonth(),
+        key: `${cursor.getUTCFullYear()}-${cursor.getUTCMonth()}`,
         column: Math.round(
           (cursor.getTime() - start.getTime()) / 86400000 / 7
         ),
@@ -739,8 +745,8 @@ export default function EnrollmentHeatmap({
                   >
                     {dayGrid.ticks.map((tick) => (
                       <span
-                        key={tick.monthIndex}
-                        id={`music-school-dash-enroll-month-tick-${tick.monthIndex}`}
+                        key={tick.key}
+                        id={`music-school-dash-enroll-month-tick-${tick.key}`}
                         className="music-school-dash-enroll__month-tick absolute top-0 whitespace-nowrap text-[10px] font-normal text-muted-foreground lg:text-xs"
                         style={{ left: tick.column * CELL_PITCH }}
                       >
