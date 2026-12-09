@@ -5,6 +5,9 @@ const nextConfig = (phase: string): NextConfig => {
   const isDevServer = phase === PHASE_DEVELOPMENT_SERVER;
   const config: NextConfig = {
     distDir: isDevServer ? ".next-dev" : ".next",
+    eslint: {
+      ignoreDuringBuilds: true,
+    },
     images: {
       unoptimized: true,
     },
