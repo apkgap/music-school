@@ -355,7 +355,7 @@ export default function EnrollmentHeatmap({
       >
         <div
           id="music-school-dash-enroll-tooltip-card"
-          className="music-school-dash-enroll__tooltip-card relative min-w-[210px] rounded-xl border border-[#2b2d38] border-l-2 border-l-[#4ade80] bg-[#16181f] px-3.5 py-2.5 shadow-xl"
+          className="music-school-dash-enroll__tooltip-card relative min-w-[210px] rounded-xl border border-[#2b2d38] bg-[#16181f] px-3.5 py-2.5 shadow-xl"
         >
           <p
             id="music-school-dash-enroll-tooltip-title"
