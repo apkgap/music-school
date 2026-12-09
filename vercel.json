@@ -4,7 +4,7 @@
     "backend": {
       "root": "backend",
       "runtime": "go",
-      "entrypoint": "cmd/api"
+      "entrypoint": "cmd/api/main.go"
     },
     "frontend": {
       "root": "frontend",
