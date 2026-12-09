@@ -50,6 +50,18 @@ const heatmapCTE = `
 		JOIN courses c ON c.id = s.course_id
 		WHERE a.status IN ('present', 'late')
 		  AND ($2 = '' OR c.instrument = $2)
+	),
+	bounds AS (
+		SELECT
+			COALESCE(MIN(x)::date, make_date(EXTRACT(YEAR FROM CURRENT_DATE)::int, 1, 1)) lo,
+			COALESCE(MAX(x)::date, make_date(EXTRACT(YEAR FROM CURRENT_DATE)::int, 12, 31)) hi
+		FROM (
+			SELECT d x FROM pkg
+			UNION ALL
+			SELECT d FROM pay
+			UNION ALL
+			SELECT d FROM att
+		) u
 	)
 `
 
@@ -63,7 +75,10 @@ func (r *DashboardRepository) EnrollmentHeatDays(ctx context.Context, year int, 
 			FLOOR(COALESCE(rv.total, 0) * 100) / 100,
 			COALESCE(ci.cnt, 0),
 			tc.title
-		FROM generate_series(make_date($1::int, 1, 1), make_date($1::int, 12, 31), interval '1 day') gs
+		FROM generate_series(
+			CASE WHEN $1::int = 0 THEN (SELECT lo FROM bounds) ELSE make_date($1::int, 1, 1) END,
+			CASE WHEN $1::int = 0 THEN (SELECT hi FROM bounds) ELSE make_date($1::int, 12, 31) END,
+			interval '1 day') gs
 		LEFT JOIN LATERAL (SELECT COUNT(*) cnt FROM pkg WHERE pkg.d = gs::date) e ON TRUE
 		LEFT JOIN LATERAL (SELECT SUM(amount) total FROM pay WHERE pay.d = gs::date) rv ON TRUE
 		LEFT JOIN LATERAL (SELECT COUNT(*) cnt FROM att WHERE att.d = gs::date) ci ON TRUE
@@ -98,7 +113,10 @@ func (r *DashboardRepository) EnrollmentHeatMonths(ctx context.Context, year int
 			FLOOR(COALESCE(rv.total, 0) * 100) / 100,
 			COALESCE(ci.cnt, 0),
 			tc.title
-		FROM generate_series(make_date($1::int, 1, 1), make_date($1::int, 12, 1), interval '1 month') gs
+		FROM generate_series(
+			CASE WHEN $1::int = 0 THEN date_trunc('month', (SELECT lo FROM bounds))::date ELSE make_date($1::int, 1, 1) END,
+			CASE WHEN $1::int = 0 THEN date_trunc('month', (SELECT hi FROM bounds))::date ELSE make_date($1::int, 12, 1) END,
+			interval '1 month') gs
 		LEFT JOIN LATERAL (SELECT COUNT(*) cnt FROM pkg WHERE pkg.m = to_char(gs, 'YYYY-MM')) e ON TRUE
 		LEFT JOIN LATERAL (SELECT SUM(amount) total FROM pay WHERE pay.m = to_char(gs, 'YYYY-MM')) rv ON TRUE
 		LEFT JOIN LATERAL (SELECT COUNT(*) cnt FROM att WHERE att.m = to_char(gs, 'YYYY-MM')) ci ON TRUE
@@ -167,7 +185,7 @@ func (r *DashboardRepository) ScheduleCells(ctx context.Context, year int) ([]mo
 			FROM schedules sc
 			JOIN courses c ON c.id = sc.course_id
 			WHERE sc.status <> 'cancelled'
-			  AND EXTRACT(YEAR FROM sc.scheduled_date)::int = $1::int
+			  AND ($1 = 0 OR EXTRACT(YEAR FROM sc.scheduled_date)::int = $1::int)
 			  AND sc.start_time >= TIME '09:00'
 			  AND sc.start_time < TIME '20:00'
 		)

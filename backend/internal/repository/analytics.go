@@ -179,14 +179,33 @@ func (r *AnalyticsRepository) StudentNewByMonth(ctx context.Context, from, to ti
 // rounded to 2dp here; net profit and renewal rate are derived by the service.
 func (r *AnalyticsRepository) FinanceMonths(ctx context.Context, year int) ([]model.FinanceMonth, error) {
 	const q = `
-		WITH months AS (
+		WITH b AS (
+			SELECT
+				CASE WHEN $1::int = 0 THEN
+					(SELECT date_trunc('month', MIN(x)) FROM (
+						SELECT paid_at x FROM payments WHERE status <> 'voided'
+						UNION ALL SELECT period_to FROM teacher_payouts WHERE status <> 'voided'
+						UNION ALL SELECT make_date(period_year, period_month, 1) FROM payroll_runs WHERE status <> 'voided'
+						UNION ALL SELECT purchased_at FROM student_packages
+					) u)
+				ELSE make_date($1::int, 1, 1) END lo,
+				CASE WHEN $1::int = 0 THEN
+					(SELECT date_trunc('month', MAX(x)) FROM (
+						SELECT paid_at x FROM payments WHERE status <> 'voided'
+						UNION ALL SELECT period_to FROM teacher_payouts WHERE status <> 'voided'
+						UNION ALL SELECT make_date(period_year, period_month, 1) FROM payroll_runs WHERE status <> 'voided'
+						UNION ALL SELECT purchased_at FROM student_packages
+					) v)
+				ELSE make_date($1::int, 12, 1) END hi
+		),
+		months AS (
 			SELECT to_char(gs, 'YYYY-MM') m
-			FROM generate_series(make_date($1::int, 1, 1), make_date($1::int, 12, 1), interval '1 month') gs
+			FROM b, generate_series(b.lo, COALESCE(b.hi, b.lo), interval '1 month') gs
 		),
 		rev AS (
 			SELECT to_char(paid_at, 'YYYY-MM') m, SUM(amount)::float8 total
 			FROM payments
-			WHERE status <> 'voided' AND EXTRACT(YEAR FROM paid_at)::int = $1::int
+			WHERE status <> 'voided' AND ($1 = 0 OR EXTRACT(YEAR FROM paid_at)::int = $1::int)
 			GROUP BY 1
 		),
 		tp AS (
@@ -195,7 +214,7 @@ func (r *AnalyticsRepository) FinanceMonths(ctx context.Context, year int) ([]mo
 			       SUM(tax_amount)::float8 tax,
 			       SUM(net_amount)::float8 net
 			FROM teacher_payouts
-			WHERE status <> 'voided' AND EXTRACT(YEAR FROM period_to)::int = $1::int
+			WHERE status <> 'voided' AND ($1 = 0 OR EXTRACT(YEAR FROM period_to)::int = $1::int)
 			GROUP BY 1
 		),
 		st AS (
@@ -203,7 +222,7 @@ func (r *AnalyticsRepository) FinanceMonths(ctx context.Context, year int) ([]mo
 			       SUM(pl.net_pay)::float8 total
 			FROM payslips pl
 			JOIN payroll_runs pr ON pr.id = pl.run_id
-			WHERE pr.status <> 'voided' AND pr.period_year = $1::int
+			WHERE pr.status <> 'voided' AND ($1 = 0 OR pr.period_year = $1::int)
 			GROUP BY 1
 		),
 		pk AS (
@@ -216,7 +235,7 @@ func (r *AnalyticsRepository) FinanceMonths(ctx context.Context, year int) ([]mo
 			             AND prev.purchased_at < p.purchased_at
 			       ) renewed
 			FROM student_packages p
-			WHERE EXTRACT(YEAR FROM p.purchased_at)::int = $1::int
+			WHERE ($1 = 0 OR EXTRACT(YEAR FROM p.purchased_at)::int = $1::int)
 		)
 		SELECT months.m,
 		       FLOOR(COALESCE(rev.total, 0) * 100) / 100,
@@ -258,7 +277,7 @@ func (r *AnalyticsRepository) RevenueByMethod(ctx context.Context, year int) ([]
 	rows, err := r.pool.Query(ctx, `
 		SELECT p.method, COALESCE(SUM(p.amount)::float8, 0), COUNT(*)::int
 		FROM payments p
-		WHERE p.status <> 'voided' AND EXTRACT(YEAR FROM p.paid_at)::int = $1::int
+		WHERE p.status <> 'voided' AND ($1 = 0 OR EXTRACT(YEAR FROM p.paid_at)::int = $1::int)
 		GROUP BY p.method
 		ORDER BY 2 DESC
 	`, year)
@@ -286,7 +305,7 @@ func (r *AnalyticsRepository) RevenueByCourse(ctx context.Context, year int) ([]
 		FROM payments p
 		LEFT JOIN student_packages sp ON sp.id = p.package_id
 		LEFT JOIN courses c ON c.id = sp.course_id
-		WHERE p.status <> 'voided' AND EXTRACT(YEAR FROM p.paid_at)::int = $1::int
+		WHERE p.status <> 'voided' AND ($1 = 0 OR EXTRACT(YEAR FROM p.paid_at)::int = $1::int)
 		GROUP BY 1
 		ORDER BY 2 DESC
 	`, year)
@@ -314,7 +333,7 @@ func (r *AnalyticsRepository) TeacherCosts(ctx context.Context, year int) ([]mod
 		       COALESCE(SUM(tp.net_amount)::float8, 0)
 		FROM teacher_payouts tp
 		JOIN users u ON u.id = tp.teacher_id
-		WHERE tp.status <> 'voided' AND EXTRACT(YEAR FROM tp.period_to)::int = $1::int
+		WHERE tp.status <> 'voided' AND ($1 = 0 OR EXTRACT(YEAR FROM tp.period_to)::int = $1::int)
 		GROUP BY u.full_name
 		ORDER BY 2 DESC
 	`, year)

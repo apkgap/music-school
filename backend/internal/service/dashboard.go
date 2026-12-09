@@ -23,8 +23,12 @@ func NewDashboardService(repo *repository.DashboardRepository) *DashboardService
 }
 
 func dashboardYear(raw string) (int, error) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "0" || strings.EqualFold(trimmed, "all") {
+		return 0, nil
+	}
 	year := time.Now().Year()
-	if trimmed := strings.TrimSpace(raw); trimmed != "" {
+	if trimmed != "" {
 		parsed, err := strconv.Atoi(trimmed)
 		if err != nil || parsed < 2000 || parsed > 2100 {
 			return 0, fmt.Errorf("%w: year must be a 4-digit year", ErrInvalidInput)
