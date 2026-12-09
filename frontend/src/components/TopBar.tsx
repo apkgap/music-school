@@ -23,9 +23,6 @@ const QUICK_LINKS = [
 function getBreadcrumb(pathname: string): { section: string; page: string } {
   if (pathname === "/") return { section: "Dashboard", page: "Overview" };
   if (pathname === "/students") return { section: "Management", page: "นักเรียน" };
-  if (pathname === "/students/analytics") {
-    return { section: "Management", page: "วิเคราะห์นักเรียน" };
-  }
   if (pathname.startsWith("/students/")) {
     return { section: "Management", page: "รายละเอียดนักเรียน" };
   }
@@ -63,14 +60,8 @@ function getBreadcrumb(pathname: string): { section: string; page: string } {
   if (pathname.startsWith("/settings")) {
     return { section: "Music School", page: "ตั้งค่า" };
   }
-  if (pathname === "/payroll/staff-analytics") {
-    return { section: "Music School", page: "วิเคราะห์พนักงาน" };
-  }
   if (pathname.startsWith("/payroll")) {
     return { section: "Music School", page: "เงินเดือนพนักงาน" };
-  }
-  if (pathname.startsWith("/performance")) {
-    return { section: "Music School", page: "ผลประกอบการ" };
   }
   if (pathname.startsWith("/analytics")) {
     return { section: "Music School", page: "แดชบอร์ดวิเคราะห์" };

@@ -815,9 +815,9 @@ export default function ReportsPage() {
         className="music-school-reports__analytics-links grid gap-3 sm:grid-cols-2"
       >
         <Link
-          id="music-school-reports-performance-link"
-          href="/performance"
-          className="music-school-reports__performance-link flex items-center justify-between gap-3 rounded-xl border border-[#1e2028] bg-[#111217] p-4 transition hover:border-[#1b84ff]/50"
+          id="music-school-reports-finance-link"
+          href="/analytics?tab=finance"
+          className="music-school-reports__finance-link flex items-center justify-between gap-3 rounded-xl border border-[#1e2028] bg-[#111217] p-4 transition hover:border-[#1b84ff]/50"
         >
           <div
             id="music-school-reports-performance-info"
@@ -860,7 +860,7 @@ export default function ReportsPage() {
         {user?.role === "admin" && (
           <Link
             id="music-school-reports-staff-link"
-            href="/payroll/staff-analytics"
+            href="/analytics?tab=staff"
             className="music-school-reports__staff-link flex items-center justify-between gap-3 rounded-xl border border-[#1e2028] bg-[#111217] p-4 transition hover:border-[#1b84ff]/50"
           >
             <div

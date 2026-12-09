@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Bar,
-  BarChart,
   CartesianGrid,
   ComposedChart,
   Line,
@@ -14,6 +14,9 @@ import PageSkeleton from "@/components/PageSkeleton";
 import EnrollmentHeatmap from "@/components/analytics/EnrollmentHeatmap";
 import ScheduleHeatmap from "@/components/analytics/ScheduleHeatmap";
 import CourseBreakdown from "@/components/analytics/CourseBreakdown";
+import StudentInsights from "@/components/analytics/StudentInsights";
+import FinanceAnalyticsSection from "@/components/reports/FinanceAnalyticsSection";
+import StaffAnalyticsSection from "@/components/reports/StaffAnalyticsSection";
 import { Card } from "@/components/ui/card";
 import {
   ChartContainer,
@@ -21,12 +24,11 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { useSchoolData } from "@/hooks/useSchoolData";
 import {
-  fetchAgeDistribution,
   fetchEnrollmentHeatmap,
   fetchFinancialSummary,
-  type AgeDistribution,
   type EnrollmentHeatmap as EnrollmentHeatmapData,
   type FinancialSummary,
   type FinancialSummaryMonth,
@@ -73,6 +75,37 @@ const THAI_INSTRUMENT_LABELS: Record<string, string> = {
 const YEAR_OPTIONS = [2024, 2025, 2026];
 
 const AXIS_TICK = { fill: "#6b6e7f", fontSize: 11 };
+
+type TabKey =
+  | "overview"
+  | "calendar"
+  | "schedule"
+  | "students"
+  | "finance"
+  | "staff";
+
+const DASHBOARD_TABS: {
+  key: TabKey;
+  label: string;
+  icon: string;
+  adminOnly?: boolean;
+}[] = [
+  { key: "overview", label: "ภาพรวม", icon: "ri-dashboard-line" },
+  { key: "calendar", label: "ปฏิทินสมัครเรียน", icon: "ri-calendar-line" },
+  { key: "schedule", label: "ตารางเรียน", icon: "ri-grid-line" },
+  { key: "students", label: "นักเรียน", icon: "ri-group-line" },
+  { key: "finance", label: "ผลประกอบการ", icon: "ri-fund-line" },
+  {
+    key: "staff",
+    label: "พนักงาน",
+    icon: "ri-user-chart-line",
+    adminOnly: true,
+  },
+];
+
+function isTabKey(value: string | null | undefined): value is TabKey {
+  return value !== undefined && DASHBOARD_TABS.some((tab) => tab.key === value);
+}
 
 const baht = (value: number): string => `฿${value.toLocaleString("th-TH")}`;
 
@@ -123,14 +156,6 @@ interface KpiSpec {
   tone: "positive" | "negative" | "default";
 }
 
-const ageConfig: ChartConfig = {
-  count: {
-    label: "นักเรียน",
-    color: "var(--color-chart-1)",
-    formatter: (value) => `${Number(value).toLocaleString("th-TH")} คน`,
-  },
-};
-
 const financeComboConfig: ChartConfig = {
   gross_revenue: {
     label: "รายรับรวม",
@@ -155,8 +180,39 @@ const financeComboTick = (value: number | string): string => {
   return String(num);
 };
 
-export default function AnalyticsPage() {
+function DashboardBody() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const { user, loading: userLoading } = useCurrentUser();
+  const isAdmin = user?.role === "admin";
+
   const { data: schoolData } = useSchoolData();
+
+  const [tab, setTab] = useState<TabKey>(() => {
+    const requested = isTabKey(searchParams?.get("tab"))
+      ? (searchParams.get("tab") as TabKey)
+      : "overview";
+    return requested;
+  });
+
+  useEffect(() => {
+    if (tab === "staff" && !userLoading && !isAdmin) {
+      setTab("overview");
+    }
+  }, [isAdmin, tab, userLoading]);
+
+  const selectTab = useCallback(
+    (key: TabKey) => {
+      setTab(key);
+      router.replace(`/analytics?tab=${key}`);
+    },
+    [router]
+  );
+
+  const visibleTabs = useMemo(
+    () => DASHBOARD_TABS.filter((item) => !item.adminOnly || isAdmin),
+    [isAdmin]
+  );
 
   const [year, setYear] = useState(2026);
   const [month, setMonth] = useState<"all" | number>("all");
@@ -164,7 +220,6 @@ export default function AnalyticsPage() {
 
   const [finance, setFinance] = useState<FinancialSummary | null>(null);
   const [heatmap, setHeatmap] = useState<EnrollmentHeatmapData | null>(null);
-  const [ageData, setAgeData] = useState<AgeDistribution | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const requestRef = useRef(0);
@@ -174,15 +229,13 @@ export default function AnalyticsPage() {
     setLoading(true);
     setError(null);
     try {
-      const [financeData, heatmapData, ageResult] = await Promise.all([
+      const [financeData, heatmapData] = await Promise.all([
         fetchFinancialSummary({ year }),
         fetchEnrollmentHeatmap({ year }),
-        fetchAgeDistribution(),
       ]);
       if (request !== requestRef.current) return;
       setFinance(financeData);
       setHeatmap(heatmapData);
-      setAgeData(ageResult);
     } catch (err) {
       if (request !== requestRef.current) return;
       setError(
@@ -364,8 +417,6 @@ export default function AnalyticsPage() {
     selectedMonth,
   ]);
 
-  const ageChartRows = useMemo(() => ageData?.rows ?? [], [ageData]);
-
   if (loading && finance === null && heatmap === null) {
     return <PageSkeleton variant="dashboard" />;
   }
@@ -524,285 +575,246 @@ export default function AnalyticsPage() {
       </div>
 
       <div
-        id="music-school-dash-kpis"
-        className="music-school-dash__kpis grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
+        id="music-school-dash-tabs"
+        role="tablist"
+        aria-label="มุมมองแดชบอร์ด"
+        className="music-school-dash__tabs flex flex-wrap gap-1 rounded-xl border border-[#1e2028] bg-[#111217] p-1"
       >
-        {kpis.map((card) => (
-          <Card
-            key={card.key}
-            id={`music-school-dash-kpi-${card.key}`}
-            className="music-school-dash__kpi flex items-center gap-3.5 bg-[#111217] p-4"
-          >
-            <div
-              id={`music-school-dash-kpi-icon-wrap-${card.key}`}
-              className="music-school-dash__kpi-icon-wrap flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1b84ff]/15 text-[#1b84ff]"
+        {visibleTabs.map((item) => {
+          const active = item.key === tab;
+          return (
+            <button
+              key={item.key}
+              id={`music-school-dash-tab-${item.key}`}
+              className={`music-school-dash__tab inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-normal transition lg:text-sm ${
+                active
+                  ? "bg-[#1b84ff] text-white"
+                  : "text-[#9a9cae] hover:text-[#f5f5f5]"
+              }`}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => selectTab(item.key)}
             >
               <i
-                id={`music-school-dash-kpi-icon-${card.key}`}
-                className={`music-school-dash__kpi-icon ${card.icon} text-lg`}
+                id={`music-school-dash-tab-icon-${item.key}`}
+                className={`music-school-dash__tab-icon ${item.icon}`}
                 aria-hidden="true"
               />
-            </div>
-            <div
-              id={`music-school-dash-kpi-body-${card.key}`}
-              className="music-school-dash__kpi-body min-w-0"
-            >
-              <p
-                id={`music-school-dash-kpi-label-${card.key}`}
-                className="music-school-dash__kpi-label text-xs text-[#9a9cae] lg:text-sm"
+              <span
+                id={`music-school-dash-tab-label-${item.key}`}
+                className="music-school-dash__tab-label"
               >
-                {card.label}
-              </p>
-              <p
-                id={`music-school-dash-kpi-value-${card.key}`}
-                className="music-school-dash__kpi-value truncate text-lg font-normal text-[#f5f5f5] lg:text-xl"
-              >
-                {card.value}
-              </p>
-              <p
-                id={`music-school-dash-kpi-note-${card.key}`}
-                className={`music-school-dash__kpi-note text-xs lg:text-sm ${
-                  card.tone === "positive"
-                    ? "text-[#17c653]"
-                    : card.tone === "negative"
-                      ? "text-[#f8285a]"
-                      : "text-[#6b6e7f]"
-                }`}
-              >
-                {card.note}
-              </p>
-            </div>
-          </Card>
-        ))}
+                {item.label}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
-      <EnrollmentHeatmap year={year} instrument={instrument} />
-
-      <ScheduleHeatmap year={year} />
-
-      <Card
-        id="music-school-dash-finance-card"
-        className="music-school-dash__finance-card bg-[#111217] p-4 lg:p-5"
-      >
-        <div
-          id="music-school-dash-finance-heading"
-          className="music-school-dash__finance-heading"
-        >
-          <h2
-            id="music-school-dash-finance-title"
-            className="music-school-dash__finance-title text-base font-normal text-[#f5f5f5]"
-          >
-            ภาพรวมการเงิน
-          </h2>
-          <p
-            id="music-school-dash-finance-desc"
-            className="music-school-dash__finance-desc mt-0.5 text-xs text-[#9a9cae] lg:text-sm"
-          >
-            รายรับรวมเทียบกำไรสุทธิหลังหักค่าตอบแทนครูและเงินเดือนพนักงาน รายเดือน
-          </p>
-        </div>
-        {financeComboEmpty ? (
-          <p
-            id="music-school-dash-finance-empty"
-            className="music-school-dash__finance-empty mt-6 rounded-lg bg-[#16181f] px-4 py-8 text-center text-xs text-[#6b6e7f] lg:text-sm"
-          >
-            ยังไม่มีข้อมูลรายรับและกำไรสุทธิในช่วงนี้
-          </p>
-        ) : (
-          <ChartContainer
-            id="music-school-dash-finance-chart"
-            config={financeComboConfig}
-            className="music-school-dash__finance-chart mt-4 aspect-auto h-[320px] w-full"
-          >
-            <ComposedChart
-              id="music-school-dash-finance-plot"
-              className="music-school-dash__finance-plot"
-              data={financeComboRows}
-              margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
-            >
-              <CartesianGrid
-                id="music-school-dash-finance-grid"
-                className="music-school-dash__finance-grid"
-                vertical={false}
-              />
-              <XAxis
-                id="music-school-dash-finance-x"
-                className="music-school-dash__finance-x"
-                dataKey="label"
-                tickLine={false}
-                axisLine={false}
-                tick={AXIS_TICK}
-              />
-              <YAxis
-                id="music-school-dash-finance-y"
-                className="music-school-dash__finance-y"
-                width={56}
-                tickLine={false}
-                axisLine={false}
-                tick={AXIS_TICK}
-                tickFormatter={financeComboTick}
-              />
-              <ChartTooltip
-                cursor={false}
-                content={
-                  <ChartTooltipContent
-                    labelFormatter={(label, payload) => {
-                      const row = payload[0]?.payload;
-                      const [tipYear, tipMonth] = String(
-                        row?.monthKey ?? ""
-                      ).split("-");
-                      const fullName =
-                        THAI_FULL_MONTHS[Number(tipMonth) - 1];
-                      if (!fullName) return String(label ?? "");
-                      return `${fullName} ${Number(tipYear) + 543}`;
-                    }}
-                  />
-                }
-              />
-              <Bar
-                id="music-school-dash-finance-bar"
-                className="music-school-dash__finance-bar"
-                dataKey="gross_revenue"
-                fill="var(--color-chart-1)"
-                radius={[6, 6, 0, 0]}
-                maxBarSize={32}
-              />
-              <Line
-                id="music-school-dash-finance-line-teacher"
-                className="music-school-dash__finance-line-teacher"
-                type="monotone"
-                dataKey="teacher_payout"
-                stroke="var(--color-chart-3)"
-                strokeWidth={1.5}
-                strokeDasharray="4 4"
-                dot={false}
-              />
-              <Line
-                id="music-school-dash-finance-line-net"
-                className="music-school-dash__finance-line-net"
-                type="monotone"
-                dataKey="net_profit"
-                stroke="var(--color-chart-2)"
-                strokeWidth={2}
-                dot={{ r: 3 }}
-              />
-            </ComposedChart>
-          </ChartContainer>
-        )}
-        {financeComboRows.length > 0 && financeComboMargin !== null ? (
-          <p
-            id="music-school-dash-finance-caption"
-            className="music-school-dash__finance-caption mt-2 text-xs text-[#6b6e7f]"
-          >
-            {`อัตรากำไรทั้งปี ${formatNumber(financeComboMargin)}%`}
-          </p>
-        ) : null}
-      </Card>
-
-      <div
-        id="music-school-dash-detail-grid"
-        className="music-school-dash__detail-grid grid grid-cols-1 gap-5 lg:grid-cols-2"
-      >
-        <Card
-          id="music-school-dash-age-card"
-          className="music-school-dash__age-card bg-[#111217] p-4 lg:p-5"
-        >
+      {tab === "overview" ? (
+        <>
           <div
-            id="music-school-dash-age-heading"
-            className="music-school-dash__age-heading"
+            id="music-school-dash-kpis"
+            className="music-school-dash__kpis grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4"
           >
-            <h2
-              id="music-school-dash-age-title"
-              className="music-school-dash__age-title text-base font-normal text-[#f5f5f5]"
-            >
-              การกระจายอายุนักเรียน
-            </h2>
-            <p
-              id="music-school-dash-age-desc"
-              className="music-school-dash__age-desc mt-0.5 text-xs text-[#9a9cae] lg:text-sm"
-            >
-              จำนวนนักเรียนแยกตามช่วงอายุ พร้อมสัดส่วนและเครื่องดนตรียอดนิยมของแต่ละกลุ่ม
-            </p>
-          </div>
-          {ageChartRows.length === 0 ? (
-            <p
-              id="music-school-dash-age-empty"
-              className="music-school-dash__age-empty mt-6 rounded-lg bg-[#16181f] px-4 py-8 text-center text-xs text-[#6b6e7f] lg:text-sm"
-            >
-              ยังไม่มีข้อมูลช่วงอายุนักเรียน
-            </p>
-          ) : (
-            <ChartContainer
-              id="music-school-dash-age-chart"
-              config={ageConfig}
-              className="music-school-dash__age-chart mt-4 aspect-auto h-[300px] w-full"
-            >
-              <BarChart
-                id="music-school-dash-age-plot"
-                className="music-school-dash__age-plot"
-                data={ageChartRows}
-                margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
+            {kpis.map((card) => (
+              <Card
+                key={card.key}
+                id={`music-school-dash-kpi-${card.key}`}
+                className="music-school-dash__kpi flex items-center gap-3.5 bg-[#111217] p-4"
               >
-                <CartesianGrid
-                  id="music-school-dash-age-grid"
-                  className="music-school-dash__age-grid"
-                  vertical={false}
-                />
-                <XAxis
-                  id="music-school-dash-age-x"
-                  className="music-school-dash__age-x"
-                  dataKey="label"
-                  tickLine={false}
-                  axisLine={false}
-                  tick={AXIS_TICK}
-                />
-                <YAxis
-                  id="music-school-dash-age-y"
-                  className="music-school-dash__age-y"
-                  allowDecimals={false}
-                  width={34}
-                  tickLine={false}
-                  axisLine={false}
-                  tick={AXIS_TICK}
-                />
-                <ChartTooltip
-                  cursor={false}
-                  content={
-                    <ChartTooltipContent
-                      labelFormatter={(label, payload) => {
-                        const row = payload[0]?.payload;
-                        const percent = Number(row?.percent ?? 0);
-                        const parts = [String(label ?? ""), `${formatNumber(percent)}%`];
-                        const top = row?.top_instrument;
-                        if (top) parts.push(`นิยม: ${instrumentLabel(String(top))}`);
-                        return parts.join(" · ");
-                      }}
-                    />
-                  }
-                />
-                <Bar
-                  id="music-school-dash-age-bar"
-                  className="music-school-dash__age-bar"
-                  dataKey="count"
-                  fill="var(--color-chart-1)"
-                  radius={[6, 6, 0, 0]}
-                  maxBarSize={44}
-                />
-              </BarChart>
-            </ChartContainer>
-          )}
-          {ageData && ageChartRows.length > 0 ? (
-            <p
-              id="music-school-dash-age-note"
-              className="music-school-dash__age-note mt-2 text-xs text-[#6b6e7f]"
-            >
-              {`จากนักเรียนทั้งหมด ${ageData.total.toLocaleString("th-TH")} คน · อายุเฉลี่ย ${formatNumber(ageData.avg)} ปี`}
-            </p>
-          ) : null}
-        </Card>
+                <div
+                  id={`music-school-dash-kpi-icon-wrap-${card.key}`}
+                  className="music-school-dash__kpi-icon-wrap flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1b84ff]/15 text-[#1b84ff]"
+                >
+                  <i
+                    id={`music-school-dash-kpi-icon-${card.key}`}
+                    className={`music-school-dash__kpi-icon ${card.icon} text-lg`}
+                    aria-hidden="true"
+                  />
+                </div>
+                <div
+                  id={`music-school-dash-kpi-body-${card.key}`}
+                  className="music-school-dash__kpi-body min-w-0"
+                >
+                  <p
+                    id={`music-school-dash-kpi-label-${card.key}`}
+                    className="music-school-dash__kpi-label text-xs text-[#9a9cae] lg:text-sm"
+                  >
+                    {card.label}
+                  </p>
+                  <p
+                    id={`music-school-dash-kpi-value-${card.key}`}
+                    className="music-school-dash__kpi-value truncate text-lg font-normal text-[#f5f5f5] lg:text-xl"
+                  >
+                    {card.value}
+                  </p>
+                  <p
+                    id={`music-school-dash-kpi-note-${card.key}`}
+                    className={`music-school-dash__kpi-note text-xs lg:text-sm ${
+                      card.tone === "positive"
+                        ? "text-[#17c653]"
+                        : card.tone === "negative"
+                          ? "text-[#f8285a]"
+                          : "text-[#6b6e7f]"
+                    }`}
+                  >
+                    {card.note}
+                  </p>
+                </div>
+              </Card>
+            ))}
+          </div>
 
-        <CourseBreakdown year={year} />
-      </div>
+          <Card
+            id="music-school-dash-finance-card"
+            className="music-school-dash__finance-card bg-[#111217] p-4 lg:p-5"
+          >
+            <div
+              id="music-school-dash-finance-heading"
+              className="music-school-dash__finance-heading"
+            >
+              <h2
+                id="music-school-dash-finance-title"
+                className="music-school-dash__finance-title text-base font-normal text-[#f5f5f5]"
+              >
+                ภาพรวมการเงิน
+              </h2>
+              <p
+                id="music-school-dash-finance-desc"
+                className="music-school-dash__finance-desc mt-0.5 text-xs text-[#9a9cae] lg:text-sm"
+              >
+                รายรับรวมเทียบกำไรสุทธิหลังหักค่าตอบแทนครูและเงินเดือนพนักงาน รายเดือน
+              </p>
+            </div>
+            {financeComboEmpty ? (
+              <p
+                id="music-school-dash-finance-empty"
+                className="music-school-dash__finance-empty mt-6 rounded-lg bg-[#16181f] px-4 py-8 text-center text-xs text-[#6b6e7f] lg:text-sm"
+              >
+                ยังไม่มีข้อมูลรายรับและกำไรสุทธิในช่วงนี้
+              </p>
+            ) : (
+              <ChartContainer
+                id="music-school-dash-finance-chart"
+                config={financeComboConfig}
+                className="music-school-dash__finance-chart mt-4 aspect-auto h-[320px] w-full"
+              >
+                <ComposedChart
+                  id="music-school-dash-finance-plot"
+                  className="music-school-dash__finance-plot"
+                  data={financeComboRows}
+                  margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
+                >
+                  <CartesianGrid
+                    id="music-school-dash-finance-grid"
+                    className="music-school-dash__finance-grid"
+                    vertical={false}
+                  />
+                  <XAxis
+                    id="music-school-dash-finance-x"
+                    className="music-school-dash__finance-x"
+                    dataKey="label"
+                    tickLine={false}
+                    axisLine={false}
+                    tick={AXIS_TICK}
+                  />
+                  <YAxis
+                    id="music-school-dash-finance-y"
+                    className="music-school-dash__finance-y"
+                    width={56}
+                    tickLine={false}
+                    axisLine={false}
+                    tick={AXIS_TICK}
+                    tickFormatter={financeComboTick}
+                  />
+                  <ChartTooltip
+                    cursor={false}
+                    content={
+                      <ChartTooltipContent
+                        labelFormatter={(label, payload) => {
+                          const row = payload[0]?.payload;
+                          const [tipYear, tipMonth] = String(
+                            row?.monthKey ?? ""
+                          ).split("-");
+                          const fullName =
+                            THAI_FULL_MONTHS[Number(tipMonth) - 1];
+                          if (!fullName) return String(label ?? "");
+                          return `${fullName} ${Number(tipYear) + 543}`;
+                        }}
+                      />
+                    }
+                  />
+                  <Bar
+                    id="music-school-dash-finance-bar"
+                    className="music-school-dash__finance-bar"
+                    dataKey="gross_revenue"
+                    fill="var(--color-chart-1)"
+                    radius={[6, 6, 0, 0]}
+                    maxBarSize={32}
+                  />
+                  <Line
+                    id="music-school-dash-finance-line-teacher"
+                    className="music-school-dash__finance-line-teacher"
+                    type="monotone"
+                    dataKey="teacher_payout"
+                    stroke="var(--color-chart-3)"
+                    strokeWidth={1.5}
+                    strokeDasharray="4 4"
+                    dot={false}
+                  />
+                  <Line
+                    id="music-school-dash-finance-line-net"
+                    className="music-school-dash__finance-line-net"
+                    type="monotone"
+                    dataKey="net_profit"
+                    stroke="var(--color-chart-2)"
+                    strokeWidth={2}
+                    dot={{ r: 3 }}
+                  />
+                </ComposedChart>
+              </ChartContainer>
+            )}
+            {financeComboRows.length > 0 && financeComboMargin !== null ? (
+              <p
+                id="music-school-dash-finance-caption"
+                className="music-school-dash__finance-caption mt-2 text-xs text-[#6b6e7f]"
+              >
+                {`อัตรากำไรทั้งปี ${formatNumber(financeComboMargin)}%`}
+              </p>
+            ) : null}
+          </Card>
+        </>
+      ) : null}
+
+      {tab === "calendar" ? (
+        <EnrollmentHeatmap year={year} instrument={instrument} />
+      ) : null}
+
+      {tab === "schedule" ? <ScheduleHeatmap year={year} /> : null}
+
+      {tab === "students" ? (
+        <div
+          id="music-school-dash-students-tab"
+          className="music-school-dash__students-tab space-y-5"
+        >
+          <StudentInsights />
+          <CourseBreakdown year={year} />
+        </div>
+      ) : null}
+
+      {tab === "finance" ? <FinanceAnalyticsSection /> : null}
+
+      {tab === "staff" && isAdmin ? <StaffAnalyticsSection /> : null}
     </div>
+  );
+}
+
+export default function AnalyticsPage() {
+  return (
+    <Suspense fallback={<PageSkeleton variant="dashboard" />}>
+      <DashboardBody />
+    </Suspense>
   );
 }

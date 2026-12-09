@@ -37,11 +37,6 @@ export const NAV_GROUPS: NavGroup[] = [
             href: "/students/new",
             icon: "ri-user-add-line",
           },
-          {
-            label: "วิเคราะห์นักเรียน",
-            href: "/students/analytics",
-            icon: "ri-pie-chart-2-line",
-          },
         ],
       },
       {
@@ -87,13 +82,6 @@ export const NAV_GROUPS: NavGroup[] = [
         href: "/payroll",
         icon: "ri-hand-coin-line",
         roles: ["admin"],
-        children: [
-          {
-            label: "วิเคราะห์พนักงาน",
-            href: "/payroll/staff-analytics",
-            icon: "ri-user-chart-line",
-          },
-        ],
       },
       { label: "สลิปของฉัน", href: "/payslips", icon: "ri-file-text-line" },
       {
@@ -106,12 +94,6 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "แดชบอร์ดวิเคราะห์",
         href: "/analytics",
         icon: "ri-line-chart-line",
-        roles: ["admin", "teacher"],
-      },
-      {
-        label: "ผลประกอบการ",
-        href: "/performance",
-        icon: "ri-fund-line",
         roles: ["admin", "teacher"],
       },
       { label: "ตั้งค่า", href: "/settings", icon: "ri-settings-3-line" },

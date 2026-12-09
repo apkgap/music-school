@@ -22,8 +22,9 @@
   - หน้า `/performance` (เมนู ผลประกอบการ, admin+teacher): KPI รายได้/ต้นทุน/กำไร, ComposedChart รายเดือน (bars รายได้+ต้นทุนซ้อน + เส้นกำไร), donut ช่องทาง, bar คอร์ส, bar ครู net+tax — สลับ 6M/12M + หน้า `/payroll/staff-analytics` (submenu เงินเดือนพนักงาน, admin): อายุเฉลี่ย/ช่วงอายุ/ประเภทจ้าง/ตำแหน่งเทียบเงินเดือน — /reports คงเป็นตาราง/กราฟสรุปเดิม + การ์ดลิงก์ไป 2 หน้านี้
   - `/students/analytics` (submenu นักเรียน): อายุเฉลี่ย/มัธยฐาน, histogram ช่วงอายุ, donut เพศ, bar tier, area นักเรียนเข้าใหม่ 12 เดือน
   - seed `018_seed_student_demographics.sql`: student_profiles 15 คน (เกิด/เพศ/tier) + กระจายวันสมัครเป็นกราฟเติบโต
-- [x] **Analytics dashboard APIs** — `/api/analytics/enrollment-heatmap|schedule-heatmap|age-distribution|financial-summary` (CTE + generate_series zero-fill, index 019) smoke ครบ 4 ตัวกับ DB จริง
-- [x] **หน้า `/analytics` (แดชบอร์ดวิเคราะห์)** — global filters ปี/เดือน/เครื่องดนตรี + KPI 4 ใบ + calendar heatmap GitHub-style (รายวัน/เดือน/ปี + tooltip สมัคร/เช็กอิน/คอร์สฮิต/ยอดเงิน) + matrix ความหนาแน่นตารางเรียน + ภาพรวมการเงิน (bar รายรับ + เส้นกำไรสุทธิดashed ค่าตอบแทนครู + caption อัตรากำไรทั้งปี) + histogram อายุ + donut เครื่องดนตรี (นับครู) + stacked สมัครใหม่ vs ต่อคอร์ส — submenu under FINANCE
+- [x] **หน้า `/analytics` (แดชบอร์ดวิเคราะห์)** — hub หลักแบบ TAB กดสลับ 6 แท็บ: ภาพรวม (KPI + combo การเงิน) / ปฏิทินสมัครเรียน / ตารางเรียน / นักเรียน (StudentInsights + CourseBreakdown) / ผลประกอบการ (FinanceAnalyticsSection) / พนักงาน (StaffAnalyticsSection, admin) พร้อม deep-link `?tab=` — ยุบหน้า `/performance`, `/payroll/staff-analytics`, `/students/analytics` เข้าเป็นแท็บ (ลบหน้าเก่า+submenu ซ้ำแล้ว)
+- [x] **หน้า `/reports`** — คงเป็นตารางรายงาน + CSV (ต่างหน้าที่: reporting = ตาราง/ส่งออก, analytics = กราฟ) มีการ์ดลิงก์ไปแท็บกราฟใน /analytics
+- [x] **Analytics dashboard APIs** — `/api/analytics/enrollment-heatmap|schedule-heatmap|age-distribution|financial-summary` (CTE + generate_series zero-fill, index 019) smoke ครบกับ DB จริง
 - [ ] **Refresh token / session rotation** — ยังใช้ signed token อายุยาว (30 วันเมื่อ remember)
 - [x] **วันหยุดโรงเรียน** — ตาราง `holidays` + CRUD และบังคับใช้ใน CreateSchedules / UpdateSchedule / CreatePackageWithSchedules / แผนแพ็กเกจ (book/move)
 - [ ] **Availability รายครู** — ยังเป็นข้อความ `availability_note` เดิม
