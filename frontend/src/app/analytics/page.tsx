@@ -409,7 +409,12 @@ function DashboardBody() {
       },
       {
         key: "revenue",
-        label: month === "all" ? "รายรับรวมทั้งปี" : "รายรับรวมเดือนนี้",
+        label:
+          month === "all"
+            ? year === 0
+              ? "รายรับรวมทุกปี"
+              : "รายรับรวมทั้งปี"
+            : "รายรับรวมเดือนนี้",
         value: baht(revenueValue),
         icon: "ri-money-dollar-circle-line",
         note: momRevenue.text,
@@ -504,10 +509,21 @@ function DashboardBody() {
           <select
             id="music-school-dash-filter-year"
             value={String(year)}
-            onChange={(event) => setYear(Number(event.target.value))}
+            onChange={(event) => {
+              const value = Number(event.target.value);
+              setYear(value);
+              if (value === 0) setMonth("all");
+            }}
             aria-label="เลือกปี"
             className="music-school-dash__filter-select h-9 min-w-[110px] rounded-lg border border-[#1e2028] bg-[#16181f] px-3 text-xs lg:text-sm text-[#f5f5f5] focus:border-[#1b84ff] focus:outline-none"
           >
+            <option
+              id="music-school-dash-filter-year-option-all"
+              className="music-school-dash__filter-option"
+              value="0"
+            >
+              ทุกปี
+            </option>
             {YEAR_OPTIONS.map((optionYear) => (
               <option
                 key={optionYear}
@@ -524,6 +540,7 @@ function DashboardBody() {
         <div
           id="music-school-dash-filter-month-wrap"
           className="music-school-dash__filter-month-wrap flex flex-col gap-1"
+          title={year === 0 ? "เลือกเดือนได้เมื่อระบุปี" : undefined}
         >
           <label
             id="music-school-dash-filter-month-label"
@@ -540,7 +557,8 @@ function DashboardBody() {
               setMonth(value === "all" ? "all" : Number(value));
             }}
             aria-label="เลือกเดือน"
-            className="music-school-dash__filter-select h-9 min-w-[130px] rounded-lg border border-[#1e2028] bg-[#16181f] px-3 text-xs lg:text-sm text-[#f5f5f5] focus:border-[#1b84ff] focus:outline-none"
+            disabled={year === 0}
+            className={`music-school-dash__filter-select h-9 min-w-[130px] rounded-lg border border-[#1e2028] bg-[#16181f] px-3 text-xs lg:text-sm text-[#f5f5f5] focus:border-[#1b84ff] focus:outline-none disabled:cursor-not-allowed disabled:opacity-45`}
           >
             <option
               id="music-school-dash-filter-month-option-all"
@@ -815,7 +833,7 @@ function DashboardBody() {
                 id="music-school-dash-finance-caption"
                 className="music-school-dash__finance-caption mt-2 text-xs text-[#6b6e7f]"
               >
-                {`อัตรากำไรทั้งปี ${formatNumber(financeComboMargin)}%`}
+                {`อัตรากำไร${year === 0 ? "สะสมทุกปี" : "ทั้งปี"} ${formatNumber(financeComboMargin)}%`}
               </p>
             ) : null}
           </Card>

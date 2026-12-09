@@ -133,6 +133,7 @@ const signupConfig: ChartConfig = {
 };
 
 export default function CourseBreakdown({ year }: { year: number }) {
+  const yearScope = year === 0 ? "ตลอดทุกปี" : `ในปี ${year}`;
   const { data, loading: schoolLoading, error: schoolError } = useSchoolData();
   const [analytics, setAnalytics] = useState<FinanceAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
@@ -339,7 +340,8 @@ export default function CourseBreakdown({ year }: { year: number }) {
             id="music-school-dash-course-signup-desc"
             className="music-school-dash-course__signup-desc mt-0.5 text-xs text-[#9a9cae] lg:text-sm"
           >
-            จำนวนนักเรียนใหม่ที่สมัครเทียบกับการต่อคอร์สในแต่ละเดือนของปี {year}
+            จำนวนนักเรียนใหม่ที่สมัครเทียบกับการต่อคอร์สในแต่ละเดือนของ
+            {year === 0 ? "ตลอดทุกปี" : `ปี ${year}`}
           </p>
         </div>
         {error && (
@@ -362,7 +364,7 @@ export default function CourseBreakdown({ year }: { year: number }) {
             id="music-school-dash-course-signup-empty"
             className="music-school-dash-course__signup-empty mt-4 rounded-lg bg-[#16181f] px-4 py-8 text-center text-xs text-[#6b6e7f] lg:text-sm"
           >
-            ยังไม่มีข้อมูลการสมัครและการต่อคอร์สในปี {year}
+            ยังไม่มีข้อมูลการสมัครและการต่อคอร์ส{yearScope}
           </p>
         ) : (
           <ChartContainer
