@@ -64,35 +64,6 @@ func (r *ReportRepository) Summary(ctx context.Context, from, to time.Time) (mod
 	return s, nil
 }
 
-// RevenueByMonth returns paid revenue bucketed by YYYY-MM inside [from, to).
-func (r *ReportRepository) RevenueByMonth(ctx context.Context, from, to time.Time) ([]model.RevenuePoint, error) {
-	const q = `
-		SELECT TO_CHAR(p.paid_at, 'YYYY-MM') AS month, COALESCE(SUM(p.amount)::float8, 0) AS total
-		FROM payments p
-		WHERE p.status = 'paid' AND p.paid_at >= $1::timestamptz AND p.paid_at < $2::timestamptz
-		GROUP BY 1
-		ORDER BY 1 ASC
-	`
-	rows, err := r.pool.Query(ctx, q, from, to)
-	if err != nil {
-		return nil, fmt.Errorf("revenue by month: %w", err)
-	}
-	defer rows.Close()
-
-	out := make([]model.RevenuePoint, 0)
-	for rows.Next() {
-		var point model.RevenuePoint
-		if err := rows.Scan(&point.Month, &point.Total); err != nil {
-			return nil, fmt.Errorf("scan revenue point: %w", err)
-		}
-		out = append(out, point)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, fmt.Errorf("iterate revenue rows: %w", err)
-	}
-	return out, nil
-}
-
 // AttendanceByTeacher aggregates attendance counts per teacher inside the
 // schedule-date window [from, to).
 func (r *ReportRepository) AttendanceByTeacher(ctx context.Context, from, to time.Time) ([]model.TeacherAttendanceRow, error) {

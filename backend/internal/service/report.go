@@ -64,28 +64,6 @@ func (s *ReportService) Summary(ctx context.Context, from, to string) (model.Rep
 	return s.repo.Summary(ctx, start, end)
 }
 
-// Revenue returns monthly paid revenue with zero-filled month gaps.
-func (s *ReportService) Revenue(ctx context.Context, from, to string) (model.RevenueReport, error) {
-	start, end, err := monthWindow(from, to, time.Now())
-	if err != nil {
-		return model.RevenueReport{}, err
-	}
-	rows, err := s.repo.RevenueByMonth(ctx, start, end)
-	if err != nil {
-		return model.RevenueReport{}, fmt.Errorf("revenue report: %w", err)
-	}
-	byMonth := make(map[string]float64, len(rows))
-	for _, row := range rows {
-		byMonth[row.Month] = row.Total
-	}
-	items := make([]model.RevenuePoint, 0)
-	for cursor := start; cursor.Before(end); cursor = cursor.AddDate(0, 1, 0) {
-		key := cursor.Format("2006-01")
-		items = append(items, model.RevenuePoint{Month: key, Total: byMonth[key]})
-	}
-	return model.RevenueReport{Items: items}, nil
-}
-
 // Attendance returns per-teacher attendance aggregates.
 func (s *ReportService) Attendance(ctx context.Context, from, to string) (model.AttendanceReport, error) {
 	start, end, err := monthWindow(from, to, time.Now())

@@ -2,7 +2,6 @@ package service
 
 import (
 	"context"
-	"fmt"
 	"math"
 	"sort"
 	"time"
@@ -39,14 +38,23 @@ type ageBand struct {
 	label    string
 }
 
-var studentBands = []ageBand{
-	{0, 6, "≤6"}, {7, 9, "7–9"}, {10, 12, "10–12"}, {13, 15, "13–15"},
-	{16, 18, "16–18"}, {19, 25, "19–25"}, {26, math.MaxInt32, "26+"},
-}
-
 var staffBands = []ageBand{
 	{0, 24, "≤24"}, {25, 29, "25–29"}, {30, 34, "30–34"}, {35, 39, "35–39"},
 	{40, 49, "40–49"}, {50, math.MaxInt32, "50+"},
+}
+
+// studentAgeBands are the age groups the repository buckets students into; the
+// band key is the group label the query returns, sub names the school stage.
+var studentAgeBands = []struct {
+	grp   string
+	label string
+	sub   string
+}{
+	{"1", "4-6 ปี", "ปฐมวัย"},
+	{"2", "7-12 ปี", "ประถม"},
+	{"3", "13-18 ปี", "มัธยม"},
+	{"4", "19-25 ปี", "นักศึกษา"},
+	{"5", "26+ ปี", "วัยทำงาน"},
 }
 
 func bucketAges(ages []int, bands []ageBand) []model.BucketCount {
@@ -59,6 +67,25 @@ func bucketAges(ages []int, bands []ageBand) []model.BucketCount {
 			}
 		}
 		out = append(out, model.BucketCount{Label: b.label, Count: count})
+	}
+	return out
+}
+
+// studentAgeBuckets shapes the repository's raw bands into zero-filled chart
+// buckets carrying the Thai band label and the band's top instrument.
+func studentAgeBuckets(rows []repository.AgeBucketRow) []model.BucketCount {
+	byGroup := make(map[string]repository.AgeBucketRow, len(rows))
+	for _, row := range rows {
+		byGroup[row.Group] = row
+	}
+	out := make([]model.BucketCount, 0, len(studentAgeBands))
+	for _, band := range studentAgeBands {
+		bucket := model.BucketCount{Label: band.label, Sub: band.sub}
+		if row, ok := byGroup[band.grp]; ok {
+			bucket.Count = row.Count
+			bucket.TopInstrument = row.Instrument
+		}
+		out = append(out, bucket)
 	}
 	return out
 }
@@ -88,9 +115,40 @@ func avgOf(values []int) float64 {
 	return math.Round(float64(total)/float64(len(values))*10) / 10
 }
 
+// roundMoney keeps every currency figure at two decimal places.
+func roundMoney(value float64) float64 {
+	return math.Round(value*100) / 100
+}
+
+// renewalRate is the percentage of package purchases that were renewals,
+// rounded to one decimal place; zero when nothing was purchased.
+func renewalRate(newStudents, renewals int) float64 {
+	total := newStudents + renewals
+	if total == 0 {
+		return 0
+	}
+	return math.Round(float64(renewals)/float64(total)*1000) / 10
+}
+
+// finalizeFinanceTotals rounds the money fields and derives the two computed
+// measures — profit after teacher and staff cost, and the renewal percentage.
+func finalizeFinanceTotals(t *model.FinanceTotals) {
+	t.Revenue = roundMoney(t.Revenue)
+	t.TeacherGross = roundMoney(t.TeacherGross)
+	t.TeacherTax = roundMoney(t.TeacherTax)
+	t.TeacherNet = roundMoney(t.TeacherNet)
+	t.StaffCost = roundMoney(t.StaffCost)
+	t.NetProfit = roundMoney(t.Revenue - t.TeacherNet - t.StaffCost)
+	t.RenewalRate = renewalRate(t.NewStudents, t.Renewals)
+}
+
 // Students builds the นักเรียน analytics payload.
 func (s *AnalyticsService) Students(ctx context.Context) (model.StudentAnalytics, error) {
 	ages, err := s.repo.StudentAges(ctx)
+	if err != nil {
+		return model.StudentAnalytics{}, err
+	}
+	buckets, err := s.repo.StudentAgeGroups(ctx)
 	if err != nil {
 		return model.StudentAnalytics{}, err
 	}
@@ -147,50 +205,41 @@ func (s *AnalyticsService) Students(ctx context.Context) (model.StudentAnalytics
 		Inactive:   total - active,
 		AgeAvg:     avgOf(withAges),
 		AgeMedian:  medianOf(withAges),
-		AgeBuckets: bucketAges(withAges, studentBands),
+		AgeBuckets: studentAgeBuckets(buckets),
 		Genders:    genders,
 		Tiers:      tiers,
 		NewByMonth: series,
 	}, nil
 }
 
-// Finance builds the ผลประกอบการ payload over the window (default: 6 months
-// ending with the current month).
-func (s *AnalyticsService) Finance(ctx context.Context, fromRaw, toRaw string) (model.FinanceAnalytics, error) {
-	now := time.Now()
-	start := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location()).AddDate(0, -5, 0)
-	end := start.AddDate(0, 6, 0)
-	if fromRaw != "" {
-		parsed, err := time.Parse("2006-01", fromRaw)
-		if err != nil {
-			return model.FinanceAnalytics{}, fmt.Errorf("%w: from must be YYYY-MM", ErrInvalidInput)
-		}
-		start = time.Date(parsed.Year(), parsed.Month(), 1, 0, 0, 0, 0, now.Location())
-	}
-	if toRaw != "" {
-		parsed, err := time.Parse("2006-01", toRaw)
-		if err != nil {
-			return model.FinanceAnalytics{}, fmt.Errorf("%w: to must be YYYY-MM", ErrInvalidInput)
-		}
-		end = time.Date(parsed.Year(), parsed.Month(), 1, 0, 0, 0, 0, now.Location()).AddDate(0, 1, 0)
-	}
-	if !end.After(start) {
-		return model.FinanceAnalytics{}, fmt.Errorf("%w: to must not be before from", ErrInvalidInput)
+// Finance builds the ผลประกอบการ payload for a calendar year (default: the
+// current one) — monthly revenue against teacher and staff cost, the income
+// split by method and course, per-teacher payouts and the year totals.
+func (s *AnalyticsService) Finance(ctx context.Context, yearRaw string) (model.FinanceAnalytics, error) {
+	year, err := dashboardYear(yearRaw)
+	if err != nil {
+		return model.FinanceAnalytics{}, err
 	}
 
-	revenue, err := s.repo.MonthlyRevenue(ctx, start, end)
+	months, err := s.repo.FinanceMonths(ctx, year)
 	if err != nil {
 		return model.FinanceAnalytics{}, err
 	}
-	teacher, err := s.repo.MonthlyTeacherCost(ctx, start, end)
-	if err != nil {
-		return model.FinanceAnalytics{}, err
+	var totals model.FinanceTotals
+	for i := range months {
+		finalizeFinanceTotals(&months[i].FinanceTotals)
+		m := &months[i]
+		totals.Revenue += m.Revenue
+		totals.TeacherGross += m.TeacherGross
+		totals.TeacherTax += m.TeacherTax
+		totals.TeacherNet += m.TeacherNet
+		totals.StaffCost += m.StaffCost
+		totals.NewStudents += m.NewStudents
+		totals.Renewals += m.Renewals
 	}
-	staff, err := s.repo.MonthlyStaffCost(ctx, start, end)
-	if err != nil {
-		return model.FinanceAnalytics{}, err
-	}
-	methods, err := s.repo.RevenueByMethod(ctx, start, end)
+	finalizeFinanceTotals(&totals)
+
+	methods, err := s.repo.RevenueByMethod(ctx, year)
 	if err != nil {
 		return model.FinanceAnalytics{}, err
 	}
@@ -201,55 +250,28 @@ func (s *AnalyticsService) Finance(ctx context.Context, fromRaw, toRaw string) (
 			methods[i].Label = methods[i].Method
 		}
 	}
-	courses, err := s.repo.RevenueByCourse(ctx, start, end)
+	courses, err := s.repo.RevenueByCourse(ctx, year)
 	if err != nil {
 		return model.FinanceAnalytics{}, err
 	}
-	teachers, err := s.repo.MonthlyTeacherCostDetail(ctx, start, end)
+	teachers, err := s.repo.TeacherCosts(ctx, year)
 	if err != nil {
 		return model.FinanceAnalytics{}, err
 	}
-
-	revBy := map[string]float64{}
-	for _, r := range revenue {
-		revBy[r.Month] = r.Revenue
-	}
-	teachBy := map[string]float64{}
-	for _, r := range teacher {
-		teachBy[r.Month] = r.TeacherCost
-	}
-	staffBy := map[string]float64{}
-	for _, r := range staff {
-		staffBy[r.Month] = r.StaffCost
+	for i := range teachers {
+		teachers[i].Gross = roundMoney(teachers[i].Gross)
+		teachers[i].Tax = roundMoney(teachers[i].Tax)
+		teachers[i].Net = roundMoney(teachers[i].Net)
 	}
 
-	monthly := make([]model.MonthMoney, 0, 6)
-	for cursor := start; cursor.Before(end); cursor = cursor.AddDate(0, 1, 0) {
-		key := cursor.Format("2006-01")
-		rev, tc, sc := revBy[key], teachBy[key], staffBy[key]
-		monthly = append(monthly, model.MonthMoney{
-			Month: key, Revenue: rev, TeacherCost: tc, StaffCost: sc,
-			Net: math.Round((rev-tc-sc)*100) / 100,
-		})
-	}
-
-	var out model.FinanceAnalytics
-	out.From = start.Format("2006-01")
-	out.To = end.AddDate(0, 0, -1).Format("2006-01")
-	out.Monthly = monthly
-	out.ByMethod = methods
-	out.ByCourse = courses
-	out.Teachers = teachers
-	for _, m := range monthly {
-		out.RevenueTotal = math.Round((out.RevenueTotal+m.Revenue)*100) / 100
-		out.TeacherCostTotal = math.Round((out.TeacherCostTotal+m.TeacherCost)*100) / 100
-		out.StaffCostTotal = math.Round((out.StaffCostTotal+m.StaffCost)*100) / 100
-	}
-	for _, t := range teachers {
-		out.WithheldTaxTotal = math.Round((out.WithheldTaxTotal+t.Tax)*100) / 100
-	}
-	out.NetTotal = math.Round((out.RevenueTotal-out.TeacherCostTotal-out.StaffCostTotal)*100) / 100
-	return out, nil
+	return model.FinanceAnalytics{
+		Year:     year,
+		Monthly:  months,
+		ByMethod: methods,
+		ByCourse: courses,
+		Teachers: teachers,
+		Totals:   totals,
+	}, nil
 }
 
 // Staff builds the พนักงาน demographics payload.
@@ -262,8 +284,8 @@ func (s *AnalyticsService) Staff(ctx context.Context) (model.StaffAnalytics, err
 	total, active := 0, 0
 	typeCounts := map[string]int{}
 	positionAgg := map[string]struct {
-		count   int
-		salary  float64
+		count  int
+		salary float64
 	}{}
 	for _, row := range rows {
 		total++

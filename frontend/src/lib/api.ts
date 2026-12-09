@@ -30,7 +30,6 @@ import type {
   WithholdingRow,
   AnnualIncomeRow,
   ReportsAttendanceByTeacher,
-  ReportsRevenuePoint,
   ReportsSummary,
   Room,
   Schedule,
@@ -963,12 +962,24 @@ export interface AnalyticsKeyCount {
   count: number;
 }
 
+export interface StudentAgeBucket {
+  label: string;
+  sub?: string;
+  count: number;
+  top_instrument?: string;
+}
+
 export interface FinanceMonthPoint {
-  month: string; // YYYY-MM
+  month: string;
   revenue: number;
-  teacher_cost: number;
+  teacher_gross: number;
+  teacher_tax: number;
+  teacher_net: number;
   staff_cost: number;
-  net: number;
+  net_profit: number;
+  new_students: number;
+  renewals: number;
+  renewal_rate: number;
 }
 
 export interface FinanceMethodSlice {
@@ -990,18 +1001,25 @@ export interface FinanceTeacherRow {
   net: number;
 }
 
+export interface FinanceTotals {
+  revenue: number;
+  teacher_gross: number;
+  teacher_tax: number;
+  teacher_net: number;
+  staff_cost: number;
+  net_profit: number;
+  new_students: number;
+  renewals: number;
+  renewal_rate: number;
+}
+
 export interface FinanceAnalytics {
-  from: string;
-  to: string;
+  year: number;
   monthly: FinanceMonthPoint[];
   by_method: FinanceMethodSlice[];
   by_course: FinanceCourseRevenue[];
   teachers: FinanceTeacherRow[];
-  revenue_total: number;
-  teacher_cost_total: number;
-  staff_cost_total: number;
-  withheld_tax_total: number;
-  net_total: number;
+  totals: FinanceTotals;
 }
 
 export interface StudentAnalytics {
@@ -1010,7 +1028,7 @@ export interface StudentAnalytics {
   inactive: number;
   age_avg: number;
   age_median: number;
-  age_buckets: AnalyticsBucket[];
+  age_buckets: StudentAgeBucket[];
   genders: AnalyticsKeyCount[];
   tiers: AnalyticsKeyCount[];
   new_by_month: { month: string; count: number }[];
@@ -1030,8 +1048,7 @@ export async function fetchStudentAnalytics(): Promise<StudentAnalytics> {
 }
 
 export async function fetchFinanceAnalytics(params?: {
-  from?: string; // YYYY-MM
-  to?: string; // YYYY-MM
+  year?: number;
 }): Promise<FinanceAnalytics> {
   return apiRequest<FinanceAnalytics>(
     `/api/analytics/finance${buildQueryString(params ?? {})}`
@@ -1091,37 +1108,6 @@ export interface ScheduleHeatmap {
   cells: ScheduleCell[];
 }
 
-export interface AgeGroupRow {
-  label: string;
-  sub: string;
-  count: number;
-  percent: number;
-  top_instrument?: string | null;
-}
-
-export interface AgeDistribution {
-  total: number;
-  avg: number;
-  rows: AgeGroupRow[];
-}
-
-export interface FinancialSummaryMonth {
-  month: string; // YYYY-MM or "totals"
-  gross_revenue: number;
-  teacher_payout: number;
-  staff_cost: number;
-  net_profit: number;
-  new_student_count: number;
-  renewal_count: number;
-  renewal_rate: number;
-}
-
-export interface FinancialSummary {
-  year: number;
-  months: FinancialSummaryMonth[];
-  totals: FinancialSummaryMonth;
-}
-
 export async function fetchEnrollmentHeatmap(params: {
   year: number;
   instrument?: string;
@@ -1136,18 +1122,6 @@ export async function fetchScheduleHeatmap(params?: {
 }): Promise<ScheduleHeatmap> {
   return apiRequest<ScheduleHeatmap>(
     `/api/analytics/schedule-heatmap${buildQueryString(params ?? {})}`
-  );
-}
-
-export async function fetchAgeDistribution(): Promise<AgeDistribution> {
-  return apiRequest<AgeDistribution>("/api/analytics/age-distribution");
-}
-
-export async function fetchFinancialSummary(params: {
-  year: number;
-}): Promise<FinancialSummary> {
-  return apiRequest<FinancialSummary>(
-    `/api/analytics/financial-summary${buildQueryString(params)}`
   );
 }
 
@@ -1238,15 +1212,6 @@ export async function fetchReportsSummary(
 ): Promise<ReportsSummary> {
   return apiRequest<ReportsSummary>(
     `/api/reports/summary${buildQueryString({ from, to })}`
-  );
-}
-
-export async function fetchReportsRevenue(
-  from: string,
-  to: string
-): Promise<{ items: ReportsRevenuePoint[] }> {
-  return apiRequest<{ items: ReportsRevenuePoint[] }>(
-    `/api/reports/revenue${buildQueryString({ from, to })}`
   );
 }
 

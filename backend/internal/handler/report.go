@@ -27,17 +27,6 @@ func (h *ReportHandler) Summary(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, apiResponse{Success: true, Data: result})
 }
 
-// Revenue handles GET /api/reports/revenue?from=&to=.
-func (h *ReportHandler) Revenue(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	result, err := h.svc.Revenue(r.Context(), q.Get("from"), q.Get("to"))
-	if err != nil {
-		handleServiceError(w, "report revenue", err)
-		return
-	}
-	writeJSON(w, http.StatusOK, apiResponse{Success: true, Data: result})
-}
-
 // Attendance handles GET /api/reports/attendance?from=&to=.
 func (h *ReportHandler) Attendance(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()

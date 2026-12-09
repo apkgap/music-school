@@ -28,10 +28,10 @@ import { useCurrentUser } from "@/hooks/useCurrentUser";
 import { useSchoolData } from "@/hooks/useSchoolData";
 import {
   fetchEnrollmentHeatmap,
-  fetchFinancialSummary,
+  fetchFinanceAnalytics,
   type EnrollmentHeatmap as EnrollmentHeatmapData,
-  type FinancialSummary,
-  type FinancialSummaryMonth,
+  type FinanceAnalytics,
+  type FinanceMonthPoint,
 } from "@/lib/api";
 
 const THAI_SHORT_MONTHS = [
@@ -157,14 +157,19 @@ interface KpiSpec {
 }
 
 const financeComboConfig: ChartConfig = {
-  gross_revenue: {
+  revenue: {
     label: "รายรับรวม",
     color: "var(--color-chart-1)",
     formatter: (value) => baht(Number(value)),
   },
-  teacher_payout: {
-    label: "ค่าตอบแทนครู",
-    color: "var(--color-chart-3)",
+  teacher_net: {
+    label: "ค่าตอบแทนครูสุทธิ",
+    color: "var(--color-chart-4)",
+    formatter: (value) => baht(Number(value)),
+  },
+  staff_cost: {
+    label: "เงินเดือนพนักงาน",
+    color: "var(--color-chart-5)",
     formatter: (value) => baht(Number(value)),
   },
   net_profit: {
@@ -218,7 +223,7 @@ function DashboardBody() {
   const [month, setMonth] = useState<"all" | number>("all");
   const [instrument, setInstrument] = useState<string>("all");
 
-  const [finance, setFinance] = useState<FinancialSummary | null>(null);
+  const [finance, setFinance] = useState<FinanceAnalytics | null>(null);
   const [heatmap, setHeatmap] = useState<EnrollmentHeatmapData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -230,7 +235,7 @@ function DashboardBody() {
     setError(null);
     try {
       const [financeData, heatmapData] = await Promise.all([
-        fetchFinancialSummary({ year }),
+        fetchFinanceAnalytics({ year }),
         fetchEnrollmentHeatmap({ year }),
       ]);
       if (request !== requestRef.current) return;
@@ -270,7 +275,7 @@ function DashboardBody() {
 
   const financeMonths = useMemo(
     () =>
-      [...(finance?.months ?? [])].sort((a, b) => a.month.localeCompare(b.month)),
+      [...(finance?.monthly ?? [])].sort((a, b) => a.month.localeCompare(b.month)),
     [finance]
   );
 
@@ -284,12 +289,13 @@ function DashboardBody() {
         return {
           monthKey: item.month,
           label,
-          gross_revenue: item.gross_revenue,
-          teacher_payout: item.teacher_payout,
+          revenue: item.revenue,
+          teacher_net: item.teacher_net,
+          staff_cost: item.staff_cost,
           net_profit: item.net_profit,
           margin:
-            item.gross_revenue > 0
-              ? Math.round((item.net_profit / item.gross_revenue) * 1000) / 10
+            item.revenue > 0
+              ? Math.round((item.net_profit / item.revenue) * 1000) / 10
               : null,
         };
       }),
@@ -297,10 +303,7 @@ function DashboardBody() {
   );
 
   const financeComboMargin = useMemo(() => {
-    const gross = financeComboRows.reduce(
-      (sum, row) => sum + row.gross_revenue,
-      0
-    );
+    const gross = financeComboRows.reduce((sum, row) => sum + row.revenue, 0);
     const net = financeComboRows.reduce((sum, row) => sum + row.net_profit, 0);
     return gross > 0 ? Math.round((net / gross) * 1000) / 10 : null;
   }, [financeComboRows]);
@@ -309,25 +312,26 @@ function DashboardBody() {
     financeComboRows.length === 0 ||
     financeComboRows.every(
       (row) =>
-        row.gross_revenue === 0 &&
-        row.teacher_payout === 0 &&
+        row.revenue === 0 &&
+        row.teacher_net === 0 &&
+        row.staff_cost === 0 &&
         row.net_profit === 0
     );
 
-  const selectedMonth = useMemo<FinancialSummaryMonth | null>(() => {
+  const selectedMonth = useMemo<FinanceMonthPoint | null>(() => {
     if (month === "all") return null;
     const key = `${year}-${String(month).padStart(2, "0")}`;
     return financeMonths.find((item) => item.month === key) ?? null;
   }, [financeMonths, month, year]);
 
-  const basisMonth = useMemo<FinancialSummaryMonth | null>(() => {
+  const basisMonth = useMemo<FinanceMonthPoint | null>(() => {
     if (month !== "all") return selectedMonth;
     return financeMonths.length > 0
       ? financeMonths[financeMonths.length - 1]
       : null;
   }, [financeMonths, month, selectedMonth]);
 
-  const previousMonth = useMemo<FinancialSummaryMonth | null>(() => {
+  const previousMonth = useMemo<FinanceMonthPoint | null>(() => {
     if (month === "all") {
       return financeMonths.length >= 2
         ? financeMonths[financeMonths.length - 2]
@@ -339,13 +343,10 @@ function DashboardBody() {
   }, [financeMonths, month, year]);
 
   const momStudents = momInfo(
-    basisMonth?.new_student_count,
-    previousMonth?.new_student_count
+    basisMonth?.new_students,
+    previousMonth?.new_students
   );
-  const momRevenue = momInfo(
-    basisMonth?.gross_revenue,
-    previousMonth?.gross_revenue
-  );
+  const momRevenue = momInfo(basisMonth?.revenue, previousMonth?.revenue);
 
   const recentStats = useMemo(() => {
     const days = [...(heatmap?.days ?? [])].sort((a, b) =>
@@ -361,16 +362,16 @@ function DashboardBody() {
   const kpis = useMemo<KpiSpec[]>(() => {
     const revenueValue =
       month === "all"
-        ? finance?.totals.gross_revenue ?? 0
-        : selectedMonth?.gross_revenue ?? 0;
+        ? finance?.totals.revenue ?? 0
+        : selectedMonth?.revenue ?? 0;
     const renewalValue =
       month === "all"
         ? finance?.totals.renewal_rate ?? 0
         : selectedMonth?.renewal_rate ?? 0;
     const renewalCount =
       month === "all"
-        ? finance?.totals.renewal_count ?? 0
-        : selectedMonth?.renewal_count ?? 0;
+        ? finance?.totals.renewals ?? 0
+        : selectedMonth?.renewals ?? 0;
     return [
       {
         key: "students",
@@ -749,20 +750,27 @@ function DashboardBody() {
                   <Bar
                     id="music-school-dash-finance-bar"
                     className="music-school-dash__finance-bar"
-                    dataKey="gross_revenue"
+                    dataKey="revenue"
                     fill="var(--color-chart-1)"
                     radius={[6, 6, 0, 0]}
                     maxBarSize={32}
                   />
-                  <Line
-                    id="music-school-dash-finance-line-teacher"
-                    className="music-school-dash__finance-line-teacher"
-                    type="monotone"
-                    dataKey="teacher_payout"
-                    stroke="var(--color-chart-3)"
-                    strokeWidth={1.5}
-                    strokeDasharray="4 4"
-                    dot={false}
+                  <Bar
+                    id="music-school-dash-finance-bar-teacher"
+                    className="music-school-dash__finance-bar-teacher"
+                    dataKey="teacher_net"
+                    stackId="cost"
+                    fill="var(--color-chart-4)"
+                    maxBarSize={32}
+                  />
+                  <Bar
+                    id="music-school-dash-finance-bar-staff"
+                    className="music-school-dash__finance-bar-staff"
+                    dataKey="staff_cost"
+                    stackId="cost"
+                    fill="var(--color-chart-5)"
+                    radius={[6, 6, 0, 0]}
+                    maxBarSize={32}
                   />
                   <Line
                     id="music-school-dash-finance-line-net"

@@ -26,10 +26,9 @@ func (h *AnalyticsHandler) Students(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, apiResponse{Success: true, Data: data})
 }
 
-// Finance handles GET /api/analytics/finance?from=YYYY-MM&to=YYYY-MM.
+// Finance handles GET /api/analytics/finance?year=YYYY.
 func (h *AnalyticsHandler) Finance(w http.ResponseWriter, r *http.Request) {
-	q := r.URL.Query()
-	data, err := h.svc.Finance(r.Context(), q.Get("from"), q.Get("to"))
+	data, err := h.svc.Finance(r.Context(), r.URL.Query().Get("year"))
 	if err != nil {
 		handleServiceError(w, "finance analytics", err)
 		return

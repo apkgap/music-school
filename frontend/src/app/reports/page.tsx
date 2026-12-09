@@ -26,12 +26,10 @@ import {
 } from "date-fns";
 import {
   fetchReportsAttendance,
-  fetchReportsRevenue,
   fetchReportsSummary,
 } from "@/lib/api";
 import type {
   ReportsAttendanceByTeacher,
-  ReportsRevenuePoint,
   ReportsSummary,
 } from "@/types/models";
 
@@ -42,21 +40,6 @@ const PRESET_OPTIONS: { value: Exclude<PresetKey, "custom">; label: string }[] =
   { value: "last_month", label: "เดือนก่อนหน้า" },
   { value: "last_3_months", label: "3 เดือนล่าสุด" },
   { value: "this_year", label: "ปีนี้" },
-];
-
-const THAI_SHORT_MONTHS = [
-  "ม.ค.",
-  "ก.พ.",
-  "มี.ค.",
-  "เม.ย.",
-  "พ.ค.",
-  "มิ.ย.",
-  "ก.ค.",
-  "ส.ค.",
-  "ก.ย.",
-  "ต.ค.",
-  "พ.ย.",
-  "ธ.ค.",
 ];
 
 const DATE_FMT = "yyyy-MM-dd";
@@ -93,13 +76,6 @@ function rangeForPreset(preset: Exclude<PresetKey, "custom">): {
   }
 }
 
-function monthLabel(month: string): string {
-  const [yearText, monthText] = month.split("-");
-  const monthIndex = Number(monthText) - 1;
-  const shortName = THAI_SHORT_MONTHS[monthIndex] ?? monthText;
-  return `${shortName} ${Number(yearText) + 543}`;
-}
-
 const bahtLabel = (amount: number): string => `฿${amount.toLocaleString("th-TH")}`;
 
 function exportCsv(filename: string, rows: (string | number)[][]): void {
@@ -127,7 +103,6 @@ export default function ReportsPage() {
   const [toDate, setToDate] = useState(initialRange.to);
 
   const [summary, setSummary] = useState<ReportsSummary | null>(null);
-  const [revenue, setRevenue] = useState<ReportsRevenuePoint[]>([]);
   const [attendance, setAttendance] = useState<ReportsAttendanceByTeacher[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -139,14 +114,12 @@ export default function ReportsPage() {
     setLoading(true);
     setError(null);
     try {
-      const [summaryData, revenueData, attendanceData] = await Promise.all([
+      const [summaryData, attendanceData] = await Promise.all([
         fetchReportsSummary(fromDate, toDate),
-        fetchReportsRevenue(fromDate, toDate),
         fetchReportsAttendance(fromDate, toDate),
       ]);
       if (request !== requestRef.current) return;
       setSummary(summaryData);
-      setRevenue(revenueData.items);
       setAttendance(attendanceData.items);
     } catch (err) {
       if (request !== requestRef.current) return;
@@ -175,14 +148,6 @@ export default function ReportsPage() {
     summary.attendance.late +
     summary.attendance.excused
     : 0;
-  const maxRevenue = Math.max(1, ...revenue.map((point) => point.total));
-
-  const handleExportRevenueCsv = () => {
-    exportCsv(`music-school-revenue-${fromDate}-${toDate}.csv`, [
-      ["เดือน", "รายได้ (บาท)"],
-      ...revenue.map((point) => [point.month, point.total]),
-    ]);
-  };
 
   const handleExportAttendanceCsv = () => {
     exportCsv(`music-school-attendance-${fromDate}-${toDate}.csv`, [
@@ -223,7 +188,7 @@ export default function ReportsPage() {
             id="music-school-reports-subtitle"
             className="music-school-reports__subtitle mt-1 text-xs text-[#9a9cae] lg:text-sm"
           >
-            สรุปภาพรวมการเงิน การเข้าเรียน และตารางเรียนตามช่วงเวลา พร้อมส่งออก CSV
+            สรุปยอดการเงิน การเข้าเรียน และตารางเรียนตามช่วงเวลา พร้อมส่งออก CSV ดูผลประกอบการเชิงลึกได้ที่แดชบอร์ดวิเคราะห์
           </p>
         </div>
 
@@ -553,97 +518,6 @@ export default function ReportsPage() {
           </p>
         </Card>
       </div>
-
-      {/* Monthly revenue chart */}
-      <Card
-        id="music-school-reports-revenue-card"
-        className="music-school-reports__revenue-card p-5"
-      >
-        <div
-          id="music-school-reports-revenue-header"
-          className="music-school-reports__revenue-header flex flex-wrap items-center justify-between gap-2"
-        >
-          <div id="music-school-reports-revenue-heading" className="music-school-reports__revenue-heading">
-            <h2
-              id="music-school-reports-revenue-title"
-              className="music-school-reports__revenue-title text-base font-normal text-[#f5f5f5]"
-            >
-              รายได้รายเดือน
-            </h2>
-            <p
-              id="music-school-reports-revenue-desc"
-              className="music-school-reports__revenue-desc mt-0.5 text-xs text-[#9a9cae] lg:text-sm"
-            >
-              แสดงรายได้รายเดือนจากข้อมูลรายงานที่ดึงมาจาก API (สร้างด้วย div ล้วน ไม่ต้องใช้ไลบรารีกราฟ)
-            </p>
-          </div>
-          <Button
-            id="music-school-reports-revenue-csv-btn"
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={revenue.length === 0}
-            onClick={handleExportRevenueCsv}
-            className="music-school-reports__csv-btn h-8 gap-1.5 text-[#1b84ff]"
-          >
-            <i
-              id="music-school-reports-revenue-csv-icon"
-              className="music-school-reports__csv-icon ri-download-2-line"
-              aria-hidden="true"
-            />
-            ส่งออก CSV
-          </Button>
-        </div>
-
-        {revenue.length === 0 ? (
-          <p
-            id="music-school-reports-revenue-empty"
-            className="music-school-reports__revenue-empty mt-6 rounded-lg bg-[#16181f] px-4 py-8 text-center text-xs text-[#6b6e7f] lg:text-sm"
-          >
-            ยังไม่มีรายการชำระเงินในช่วงเวลานี้
-          </p>
-        ) : (
-          <div
-            id="music-school-reports-revenue-chart"
-            className="music-school-reports__revenue-chart mt-6 flex items-end gap-3 overflow-x-auto pb-1"
-          >
-            {revenue.map((point, _idx) => {
-              const heightPct = Math.max(3, Math.round((point.total / maxRevenue) * 100));
-              return (
-                <div
-                  key={point.month}
-                  id={`music-school-reports-revenue-col-${_idx}`}
-                  className="music-school-reports__revenue-col flex min-w-[64px] flex-1 flex-col items-center gap-1.5"
-                  title={`${monthLabel(point.month)} — ${bahtLabel(point.total)}`}
-                >
-                  <span
-                    id={`music-school-reports-revenue-amount-${_idx}`}
-                    className="music-school-reports__revenue-amount whitespace-nowrap text-xs text-[#9a9cae] lg:text-sm"
-                  >
-                    {bahtLabel(point.total)}
-                  </span>
-                  <div
-                    id={`music-school-reports-revenue-bar-track-${_idx}`}
-                    className="music-school-reports__revenue-bar-track flex h-40 w-full items-end"
-                  >
-                    <div
-                      id={`music-school-reports-revenue-bar-${_idx}`}
-                      className="music-school-reports__revenue-bar w-full rounded-t-lg bg-[#1b84ff]/80 transition-all duration-300 hover:bg-[#1b84ff]"
-                      style={{ height: `${heightPct}%` }}
-                    />
-                  </div>
-                  <span
-                    id={`music-school-reports-revenue-month-${_idx}`}
-                    className="music-school-reports__revenue-month whitespace-nowrap text-xs text-[#6b6e7f] lg:text-sm"
-                  >
-                    {monthLabel(point.month)}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </Card>
 
       {/* Attendance by teacher */}
       <Card

@@ -54,6 +54,63 @@ func (r *AnalyticsRepository) StudentAges(ctx context.Context) ([]StudentAgeRow,
 	return out, rows.Err()
 }
 
+// AgeBucketRow is one raw student age band before label shaping: Group is the
+// band key "1".."5" (see service.studentAgeBands).
+type AgeBucketRow struct {
+	Group      string
+	Count      int
+	Instrument *string
+}
+
+// StudentAgeGroups buckets students that have a birth date into the dashboard
+// age bands and finds each band's dominant instrument.
+func (r *AnalyticsRepository) StudentAgeGroups(ctx context.Context) ([]AgeBucketRow, error) {
+	const q = `
+		WITH a AS (
+			SELECT u.id,
+			       CASE WHEN EXTRACT(YEAR FROM age(sp.birth_date))::int <= 6 THEN '1'
+			            WHEN EXTRACT(YEAR FROM age(sp.birth_date))::int <= 12 THEN '2'
+			            WHEN EXTRACT(YEAR FROM age(sp.birth_date))::int <= 18 THEN '3'
+			            WHEN EXTRACT(YEAR FROM age(sp.birth_date))::int <= 25 THEN '4'
+			            ELSE '5' END grp
+			FROM student_profiles sp
+			JOIN users u ON u.id = sp.user_id
+			WHERE u.role = 'student' AND sp.birth_date IS NOT NULL
+		),
+		g AS (
+			SELECT grp, COUNT(*)::int cnt FROM a GROUP BY grp
+		),
+		gi AS (
+			SELECT a.grp, c.instrument, COUNT(*)::int n
+			FROM a
+			JOIN student_packages p ON p.student_id = a.id AND p.status <> 'cancelled'
+			JOIN courses c ON c.id = p.course_id
+			GROUP BY a.grp, c.instrument
+		)
+		SELECT g.grp, g.cnt, top.instrument
+		FROM g
+		LEFT JOIN LATERAL (
+			SELECT instrument FROM gi WHERE gi.grp = g.grp
+			ORDER BY n DESC, instrument LIMIT 1
+		) top ON TRUE
+		ORDER BY g.grp
+	`
+	rows, err := r.pool.Query(ctx, q)
+	if err != nil {
+		return nil, fmt.Errorf("student age groups: %w", err)
+	}
+	defer rows.Close()
+	out := make([]AgeBucketRow, 0, 5)
+	for rows.Next() {
+		var g AgeBucketRow
+		if err := rows.Scan(&g.Group, &g.Count, &g.Instrument); err != nil {
+			return nil, fmt.Errorf("scan student age group: %w", err)
+		}
+		out = append(out, g)
+	}
+	return out, rows.Err()
+}
+
 func (r *AnalyticsRepository) studentCounts(ctx context.Context, sql string, args ...any) ([]model.KeyCount, error) {
 	rows, err := r.pool.Query(ctx, sql, args...)
 	if err != nil {
@@ -116,122 +173,95 @@ func (r *AnalyticsRepository) StudentNewByMonth(ctx context.Context, from, to ti
 	return out, rows.Err()
 }
 
-// MonthlyRevenue returns non-voided payment income grouped by paid month.
-func (r *AnalyticsRepository) MonthlyRevenue(ctx context.Context, from, to time.Time) ([]model.MonthMoney, error) {
-	rows, err := r.pool.Query(ctx, `
-		SELECT to_char(date_trunc('month', paid_at), 'YYYY-MM'),
-		       COALESCE(SUM(amount)::float8, 0)
-		FROM payments
-		WHERE status <> 'voided' AND paid_at >= $1 AND paid_at < $2
-		GROUP BY 1 ORDER BY 1
-	`, from, to)
+// FinanceMonths returns the twelve calendar months of a year, zero-filled,
+// with income by paid month, teacher payout totals by period end month,
+// payroll staff cost by run period and package new/renewal counts. Money is
+// rounded to 2dp here; net profit and renewal rate are derived by the service.
+func (r *AnalyticsRepository) FinanceMonths(ctx context.Context, year int) ([]model.FinanceMonth, error) {
+	const q = `
+		WITH months AS (
+			SELECT to_char(gs, 'YYYY-MM') m
+			FROM generate_series(make_date($1::int, 1, 1), make_date($1::int, 12, 1), interval '1 month') gs
+		),
+		rev AS (
+			SELECT to_char(paid_at, 'YYYY-MM') m, SUM(amount)::float8 total
+			FROM payments
+			WHERE status <> 'voided' AND EXTRACT(YEAR FROM paid_at)::int = $1::int
+			GROUP BY 1
+		),
+		tp AS (
+			SELECT to_char(period_to, 'YYYY-MM') m,
+			       SUM(amount)::float8 gross,
+			       SUM(tax_amount)::float8 tax,
+			       SUM(net_amount)::float8 net
+			FROM teacher_payouts
+			WHERE status <> 'voided' AND EXTRACT(YEAR FROM period_to)::int = $1::int
+			GROUP BY 1
+		),
+		st AS (
+			SELECT format('%s-%s', pr.period_year, lpad(pr.period_month::text, 2, '0')) m,
+			       SUM(pl.net_pay)::float8 total
+			FROM payslips pl
+			JOIN payroll_runs pr ON pr.id = pl.run_id
+			WHERE pr.status <> 'voided' AND pr.period_year = $1::int
+			GROUP BY 1
+		),
+		pk AS (
+			SELECT p.id, p.student_id,
+			       to_char(p.purchased_at, 'YYYY-MM') m,
+			       EXISTS (
+			           SELECT 1 FROM student_packages prev
+			           WHERE prev.student_id = p.student_id
+			             AND prev.id <> p.id
+			             AND prev.purchased_at < p.purchased_at
+			       ) renewed
+			FROM student_packages p
+			WHERE EXTRACT(YEAR FROM p.purchased_at)::int = $1::int
+		)
+		SELECT months.m,
+		       FLOOR(COALESCE(rev.total, 0) * 100) / 100,
+		       FLOOR(COALESCE(tp.gross, 0) * 100) / 100,
+		       FLOOR(COALESCE(tp.tax, 0) * 100) / 100,
+		       FLOOR(COALESCE(tp.net, 0) * 100) / 100,
+		       FLOOR(COALESCE(st.total, 0) * 100) / 100,
+		       COALESCE(n.cnt, 0)::int,
+		       COALESCE(rn.cnt, 0)::int
+		FROM months
+		LEFT JOIN rev ON rev.m = months.m
+		LEFT JOIN tp ON tp.m = months.m
+		LEFT JOIN st ON st.m = months.m
+		LEFT JOIN LATERAL (SELECT COUNT(*) cnt FROM pk WHERE pk.m = months.m AND NOT pk.renewed) n ON TRUE
+		LEFT JOIN LATERAL (SELECT COUNT(*) cnt FROM pk WHERE pk.m = months.m AND pk.renewed) rn ON TRUE
+		ORDER BY months.m
+	`
+	rows, err := r.pool.Query(ctx, q, year)
 	if err != nil {
-		return nil, fmt.Errorf("monthly revenue: %w", err)
+		return nil, fmt.Errorf("finance months: %w", err)
 	}
 	defer rows.Close()
-	out := make([]model.MonthMoney, 0)
+	out := make([]model.FinanceMonth, 0, 12)
 	for rows.Next() {
-		var mm model.MonthMoney
-		if err := rows.Scan(&mm.Month, &mm.Revenue); err != nil {
-			return nil, fmt.Errorf("scan monthly revenue: %w", err)
+		var m model.FinanceMonth
+		if err := rows.Scan(
+			&m.Month, &m.Revenue, &m.TeacherGross, &m.TeacherTax, &m.TeacherNet,
+			&m.StaffCost, &m.NewStudents, &m.Renewals,
+		); err != nil {
+			return nil, fmt.Errorf("scan finance month: %w", err)
 		}
-		out = append(out, mm)
+		out = append(out, m)
 	}
 	return out, rows.Err()
 }
 
-// MonthlyTeacherCost returns payout net/gross/tax grouped by period end month.
-func (r *AnalyticsRepository) MonthlyTeacherCost(ctx context.Context, from, to time.Time) ([]model.MonthMoney, error) {
-	rows, err := r.pool.Query(ctx, `
-		SELECT to_char(date_trunc('month', period_to), 'YYYY-MM'),
-		       COALESCE(SUM(amount)::float8, 0),
-		       COALESCE(SUM(tax_amount)::float8, 0),
-		       COALESCE(SUM(net_amount)::float8, 0)
-		FROM teacher_payouts
-		WHERE status <> 'voided' AND period_to >= $1 AND period_to < $2
-		GROUP BY 1 ORDER BY 1
-	`, from, to)
-	if err != nil {
-		return nil, fmt.Errorf("monthly teacher cost: %w", err)
-	}
-	defer rows.Close()
-	out := make([]model.MonthMoney, 0)
-	for rows.Next() {
-		var mm model.MonthMoney
-		var gross, tax, net float64
-		if err := rows.Scan(&mm.Month, &gross, &tax, &net); err != nil {
-			return nil, fmt.Errorf("scan monthly teacher cost: %w", err)
-		}
-		mm.TeacherCost = net
-		out = append(out, mm)
-	}
-	return out, rows.Err()
-}
-
-// MonthlyTeacherCostDetail returns per-teacher totals for the window.
-func (r *AnalyticsRepository) MonthlyTeacherCostDetail(ctx context.Context, from, to time.Time) ([]model.TeacherCostRow, error) {
-	rows, err := r.pool.Query(ctx, `
-		SELECT u.full_name,
-		       COALESCE(SUM(tp.amount)::float8, 0),
-		       COALESCE(SUM(tp.tax_amount)::float8, 0),
-		       COALESCE(SUM(tp.net_amount)::float8, 0)
-		FROM teacher_payouts tp
-		JOIN users u ON u.id = tp.teacher_id
-		WHERE tp.status <> 'voided' AND tp.period_to >= $1 AND tp.period_to < $2
-		GROUP BY u.full_name
-		ORDER BY 2 DESC
-	`, from, to)
-	if err != nil {
-		return nil, fmt.Errorf("teacher cost detail: %w", err)
-	}
-	defer rows.Close()
-	out := make([]model.TeacherCostRow, 0)
-	for rows.Next() {
-		var t model.TeacherCostRow
-		if err := rows.Scan(&t.TeacherName, &t.Gross, &t.Tax, &t.Net); err != nil {
-			return nil, fmt.Errorf("scan teacher cost detail: %w", err)
-		}
-		out = append(out, t)
-	}
-	return out, rows.Err()
-}
-
-// MonthlyStaffCost returns payroll net totals grouped by run period.
-func (r *AnalyticsRepository) MonthlyStaffCost(ctx context.Context, from, to time.Time) ([]model.MonthMoney, error) {
-	rows, err := r.pool.Query(ctx, `
-		SELECT format('%s-%s', pr.period_year, lpad(pr.period_month::text, 2, '0')),
-		       COALESCE(SUM(pl.net_pay)::float8, 0)
-		FROM payslips pl
-		JOIN payroll_runs pr ON pr.id = pl.run_id
-		WHERE pr.status <> 'voided'
-		  AND make_date(pr.period_year, pr.period_month, 1) >= $1
-		  AND make_date(pr.period_year, pr.period_month, 1) < $2
-		GROUP BY 1 ORDER BY 1
-	`, from, to)
-	if err != nil {
-		return nil, fmt.Errorf("monthly staff cost: %w", err)
-	}
-	defer rows.Close()
-	out := make([]model.MonthMoney, 0)
-	for rows.Next() {
-		var mm model.MonthMoney
-		if err := rows.Scan(&mm.Month, &mm.StaffCost); err != nil {
-			return nil, fmt.Errorf("scan monthly staff cost: %w", err)
-		}
-		out = append(out, mm)
-	}
-	return out, rows.Err()
-}
-
-// RevenueByMethod groups non-voided income by payment method for the window.
-func (r *AnalyticsRepository) RevenueByMethod(ctx context.Context, from, to time.Time) ([]model.MethodRevenue, error) {
+// RevenueByMethod groups non-voided income by payment method for the year.
+func (r *AnalyticsRepository) RevenueByMethod(ctx context.Context, year int) ([]model.MethodRevenue, error) {
 	rows, err := r.pool.Query(ctx, `
 		SELECT p.method, COALESCE(SUM(p.amount)::float8, 0), COUNT(*)::int
 		FROM payments p
-		WHERE p.status <> 'voided' AND p.paid_at >= $1 AND p.paid_at < $2
+		WHERE p.status <> 'voided' AND EXTRACT(YEAR FROM p.paid_at)::int = $1::int
 		GROUP BY p.method
 		ORDER BY 2 DESC
-	`, from, to)
+	`, year)
 	if err != nil {
 		return nil, fmt.Errorf("revenue by method: %w", err)
 	}
@@ -247,19 +277,19 @@ func (r *AnalyticsRepository) RevenueByMethod(ctx context.Context, from, to time
 	return out, rows.Err()
 }
 
-// RevenueByCourse groups non-voided income by the package course title;
-// payments without a package fall into "ค่าเรียนรายเดือน/อื่น ๆ".
-func (r *AnalyticsRepository) RevenueByCourse(ctx context.Context, from, to time.Time) ([]model.CourseRevenue, error) {
+// RevenueByCourse groups non-voided income by the package course title for the
+// year; payments without a package fall into "ค่าเรียนรายเดือน/อื่น ๆ".
+func (r *AnalyticsRepository) RevenueByCourse(ctx context.Context, year int) ([]model.CourseRevenue, error) {
 	rows, err := r.pool.Query(ctx, `
 		SELECT COALESCE(c.title, 'ค่าเรียนรายเดือน/อื่น ๆ'),
 		       COALESCE(SUM(p.amount)::float8, 0)
 		FROM payments p
 		LEFT JOIN student_packages sp ON sp.id = p.package_id
 		LEFT JOIN courses c ON c.id = sp.course_id
-		WHERE p.status <> 'voided' AND p.paid_at >= $1 AND p.paid_at < $2
+		WHERE p.status <> 'voided' AND EXTRACT(YEAR FROM p.paid_at)::int = $1::int
 		GROUP BY 1
 		ORDER BY 2 DESC
-	`, from, to)
+	`, year)
 	if err != nil {
 		return nil, fmt.Errorf("revenue by course: %w", err)
 	}
@@ -275,14 +305,42 @@ func (r *AnalyticsRepository) RevenueByCourse(ctx context.Context, from, to time
 	return out, rows.Err()
 }
 
-// StaffAges returns every employee's age (from profile birth_date) plus
-// employment metadata used by the demographic breakdowns.
+// TeacherCosts returns gross/tax/net payout totals per teacher for the year.
+func (r *AnalyticsRepository) TeacherCosts(ctx context.Context, year int) ([]model.TeacherCostRow, error) {
+	rows, err := r.pool.Query(ctx, `
+		SELECT u.full_name,
+		       COALESCE(SUM(tp.amount)::float8, 0),
+		       COALESCE(SUM(tp.tax_amount)::float8, 0),
+		       COALESCE(SUM(tp.net_amount)::float8, 0)
+		FROM teacher_payouts tp
+		JOIN users u ON u.id = tp.teacher_id
+		WHERE tp.status <> 'voided' AND EXTRACT(YEAR FROM tp.period_to)::int = $1::int
+		GROUP BY u.full_name
+		ORDER BY 2 DESC
+	`, year)
+	if err != nil {
+		return nil, fmt.Errorf("teacher costs: %w", err)
+	}
+	defer rows.Close()
+	out := make([]model.TeacherCostRow, 0)
+	for rows.Next() {
+		var t model.TeacherCostRow
+		if err := rows.Scan(&t.TeacherName, &t.Gross, &t.Tax, &t.Net); err != nil {
+			return nil, fmt.Errorf("scan teacher costs: %w", err)
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+// StaffRow is one employee's age (from profile birth_date) plus the employment
+// metadata used by the demographic breakdowns.
 type StaffRow struct {
-	Age           int
-	Active        bool
+	Age            int
+	Active         bool
 	EmploymentType string
-	Position      string
-	Salary        float64
+	Position       string
+	Salary         float64
 }
 
 func (r *AnalyticsRepository) StaffProfiles(ctx context.Context) ([]StaffRow, error) {

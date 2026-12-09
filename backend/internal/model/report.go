@@ -26,17 +26,6 @@ type ReportSummary struct {
 	NewStudents      int64             `json:"new_students"`
 }
 
-// RevenuePoint is one calendar month bucket of collected (paid) revenue.
-type RevenuePoint struct {
-	Month string  `json:"month"` // YYYY-MM
-	Total float64 `json:"total"`
-}
-
-// RevenueReport is the payload of GET /api/reports/revenue.
-type RevenueReport struct {
-	Items []RevenuePoint `json:"items"`
-}
-
 // TeacherAttendanceRow aggregates one teacher's attendance counts in a window.
 type TeacherAttendanceRow struct {
 	TeacherID   string `json:"teacher_id"`

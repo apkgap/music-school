@@ -36,23 +36,3 @@ func (h *DashboardHandler) ScheduleHeatmap(w http.ResponseWriter, r *http.Reques
 	}
 	writeJSON(w, http.StatusOK, apiResponse{Success: true, Data: data})
 }
-
-// AgeDistribution handles GET /api/analytics/age-distribution.
-func (h *DashboardHandler) AgeDistribution(w http.ResponseWriter, r *http.Request) {
-	data, err := h.svc.AgeDistribution(r.Context())
-	if err != nil {
-		handleServiceError(w, "age distribution", err)
-		return
-	}
-	writeJSON(w, http.StatusOK, apiResponse{Success: true, Data: data})
-}
-
-// FinancialSummary handles GET /api/analytics/financial-summary.
-func (h *DashboardHandler) FinancialSummary(w http.ResponseWriter, r *http.Request) {
-	data, err := h.svc.FinancialSummary(r.Context(), r.URL.Query().Get("year"))
-	if err != nil {
-		handleServiceError(w, "financial summary", err)
-		return
-	}
-	writeJSON(w, http.StatusOK, apiResponse{Success: true, Data: data})
-}

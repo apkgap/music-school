@@ -22,8 +22,8 @@ import {
 } from "@/components/ui/chart";
 import { useSchoolData } from "@/hooks/useSchoolData";
 import {
-  fetchFinancialSummary,
-  type FinancialSummary,
+  fetchFinanceAnalytics,
+  type FinanceAnalytics,
 } from "@/lib/api";
 
 const THAI_SHORT_MONTHS = [
@@ -134,7 +134,7 @@ const signupConfig: ChartConfig = {
 
 export default function CourseBreakdown({ year }: { year: number }) {
   const { data, loading: schoolLoading, error: schoolError } = useSchoolData();
-  const [summary, setSummary] = useState<FinancialSummary | null>(null);
+  const [analytics, setAnalytics] = useState<FinanceAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const requestRef = useRef(0);
@@ -144,9 +144,9 @@ export default function CourseBreakdown({ year }: { year: number }) {
     setLoading(true);
     setError(null);
     try {
-      const result = await fetchFinancialSummary({ year });
+      const result = await fetchFinanceAnalytics({ year });
       if (request !== requestRef.current) return;
-      setSummary(result);
+      setAnalytics(result);
     } catch (err) {
       if (request !== requestRef.current) return;
       setError(
@@ -216,15 +216,15 @@ export default function CourseBreakdown({ year }: { year: number }) {
 
   const months = useMemo<SignupMonthRow[]>(
     () =>
-      (summary?.months ?? [])
+      (analytics?.monthly ?? [])
         .filter((row) => /^\d{4}-\d{2}$/.test(row.month))
         .map((row) => ({
           label: thMonthLabel(row.month),
-          new_student_count: row.new_student_count,
-          renewal_count: row.renewal_count,
+          new_student_count: row.new_students,
+          renewal_count: row.renewals,
           renewal_rate: row.renewal_rate,
         })),
-    [summary]
+    [analytics]
   );
 
   return (
@@ -351,7 +351,7 @@ export default function CourseBreakdown({ year }: { year: number }) {
             {error}
           </p>
         )}
-        {loading && summary === null ? (
+        {loading && analytics === null ? (
           <div
             id="music-school-dash-course-signup-pulse"
             className="music-school-dash-course__signup-pulse mt-4 h-[300px] animate-pulse rounded-lg bg-[#16181f]"

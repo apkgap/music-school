@@ -539,11 +539,6 @@ export interface ReportsSummary {
   new_students: number;
 }
 
-export interface ReportsRevenuePoint {
-  month: string; // YYYY-MM
-  total: number;
-}
-
 export interface ReportsAttendanceByTeacher {
   teacher_id: string;
   teacher_name: string;

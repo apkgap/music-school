@@ -24,11 +24,11 @@
   - seed `018_seed_student_demographics.sql`: student_profiles 15 คน (เกิด/เพศ/tier) + กระจายวันสมัครเป็นกราฟเติบโต
 - [x] **หน้า `/analytics` (แดชบอร์ดวิเคราะห์)** — hub หลักแบบ TAB กดสลับ 6 แท็บ: ภาพรวม (KPI + combo การเงิน) / ปฏิทินสมัครเรียน / ตารางเรียน / นักเรียน (StudentInsights + CourseBreakdown) / ผลประกอบการ (FinanceAnalyticsSection) / พนักงาน (StaffAnalyticsSection, admin) พร้อม deep-link `?tab=` — ยุบหน้า `/performance`, `/payroll/staff-analytics`, `/students/analytics` เข้าเป็นแท็บ (ลบหน้าเก่า+submenu ซ้ำแล้ว)
 - [x] **หน้า `/reports`** — คงเป็นตารางรายงาน + CSV (ต่างหน้าที่: reporting = ตาราง/ส่งออก, analytics = กราฟ) มีการ์ดลิงก์ไปแท็บกราฟใน /analytics
-- [x] **Analytics dashboard APIs** — `/api/analytics/enrollment-heatmap|schedule-heatmap|age-distribution|financial-summary` (CTE + generate_series zero-fill, index 019) smoke ครบกับ DB จริง
+- [x] **Analytics APIs (ยุบซ้ำแล้ว)** — เหลือ 5 ตัว: `/api/analytics/finance?year` (monthly gross/teacher_net/staff/net + new/renewal + by_method/course/teachers + totals), `enrollment-heatmap`, `schedule-heatmap`, `students` (bands 4-6..26+ + top_instrument), `staff` (admin) — ลบ `/api/analytics/age-distribution`, `/api/analytics/financial-summary`, `/api/reports/revenue` (ซ้ำ finance) + types/query/handler ที่ตาย, เพิ่ม unit test contract ใหม่
 - [ ] **Refresh token / session rotation** — ยังใช้ signed token อายุยาว (30 วันเมื่อ remember)
 - [x] **วันหยุดโรงเรียน** — ตาราง `holidays` + CRUD และบังคับใช้ใน CreateSchedules / UpdateSchedule / CreatePackageWithSchedules / แผนแพ็กเกจ (book/move)
 - [ ] **Availability รายครู** — ยังเป็นข้อความ `availability_note` เดิม
-- [x] **รายงาน / สถิติ** — `GET /api/reports/summary|revenue|attendance` + export CSV ฝั่ง client
+- [x] **รายงาน / สถิติ** — `GET /api/reports/summary|attendance` + export CSV ฝั่ง client (revenue ย้ายไป analytics/finance แล้ว)
 - [ ] **แจ้งเตือน LINE/email** — ยังไม่มี (โครงสร้างพร้อมต่อ: audit + endpoints รายงาน)
 - [x] **Audit log** — ตาราง `audit_logs` + `GET /api/audit-logs` (admin) + บันทึกใน service ทุก mutation สำคัญ
 - [ ] **Pagination ฝั่ง server ทุก list** — มีแล้วเฉพาะ payments/audit-logs/teacher-payouts; list เดิมยังดึงทั้งหมด

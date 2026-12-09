@@ -13,7 +13,6 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { format, subMonths } from "date-fns";
 import PageSkeleton from "@/components/PageSkeleton";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -49,10 +48,12 @@ const PIE_COLORS = [
   "var(--color-chart-4)",
 ];
 
-const PERIOD_OPTIONS: { months: 6 | 12; label: string }[] = [
-  { months: 6, label: "6 เดือน" },
-  { months: 12, label: "12 เดือน" },
-];
+const YEAR_START = 2024;
+
+const YEAR_OPTIONS: number[] = Array.from(
+  { length: new Date().getFullYear() + 2 - YEAR_START },
+  (_unused, index) => YEAR_START + index
+);
 
 const CHART_TABS: {
   key: "monthly" | "method" | "course" | "teacher";
@@ -98,18 +99,10 @@ function thMonthLabel(month: string): string {
   return `${shortName} ${String(buddhistYear).padStart(2, "0")}`;
 }
 
-function monthRange(months: number): { from: string; to: string } {
-  const now = new Date();
-  return {
-    from: format(subMonths(now, months - 1), "yyyy-MM"),
-    to: format(now, "yyyy-MM"),
-  };
-}
-
 const monthlyConfig: ChartConfig = {
   revenue: { label: "รายได้", color: "var(--color-chart-1)", formatter: baht },
-  teacher_cost: {
-    label: "ค่าตอบแทนครู",
+  teacher_net: {
+    label: "ค่าตอบแทนครูสุทธิ",
     color: "var(--color-chart-4)",
     formatter: baht,
   },
@@ -118,7 +111,11 @@ const monthlyConfig: ChartConfig = {
     color: "var(--color-chart-5)",
     formatter: baht,
   },
-  net: { label: "กำไรสุทธิ", color: "var(--color-chart-2)", formatter: baht },
+  net_profit: {
+    label: "กำไรสุทธิ",
+    color: "var(--color-chart-2)",
+    formatter: baht,
+  },
 };
 
 const courseConfig: ChartConfig = {
@@ -140,7 +137,7 @@ interface KpiCard {
 }
 
 export default function FinanceAnalyticsSection() {
-  const [months, setMonths] = useState<6 | 12>(6);
+  const [year, setYear] = useState<number>(new Date().getFullYear());
   const [chartTab, setChartTab] =
     useState<"monthly" | "method" | "course" | "teacher">("monthly");
   const [data, setData] = useState<FinanceAnalytics | null>(null);
@@ -152,9 +149,8 @@ export default function FinanceAnalyticsSection() {
     const request = ++requestRef.current;
     setLoading(true);
     setError(null);
-    const { from, to } = monthRange(months);
     try {
-      const result = await fetchFinanceAnalytics({ from, to });
+      const result = await fetchFinanceAnalytics({ year });
       if (request !== requestRef.current) return;
       setData(result);
     } catch (err) {
@@ -165,7 +161,7 @@ export default function FinanceAnalyticsSection() {
     } finally {
       if (request === requestRef.current) setLoading(false);
     }
-  }, [months]);
+  }, [year]);
 
   useEffect(() => {
     void load();
@@ -202,7 +198,7 @@ export default function FinanceAnalyticsSection() {
       {
         key: "revenue",
         label: "รายได้รวม",
-        value: baht(data.revenue_total),
+        value: baht(data.totals.revenue),
         note: null,
         tone: "default",
         icon: "ri-money-dollar-circle-line",
@@ -210,15 +206,15 @@ export default function FinanceAnalyticsSection() {
       {
         key: "teacher",
         label: "ค่าตอบแทนครูสุทธิ",
-        value: baht(data.teacher_cost_total),
-        note: `รวมภาษีหัก ณ ที่จ่ายครู ${baht(data.withheld_tax_total)}`,
+        value: baht(data.totals.teacher_net),
+        note: `รวมภาษีหัก ณ ที่จ่ายครู ${baht(data.totals.teacher_tax)}`,
         tone: "default",
         icon: "ri-user-3-line",
       },
       {
         key: "staff",
         label: "เงินเดือนพนักงาน",
-        value: baht(data.staff_cost_total),
+        value: baht(data.totals.staff_cost),
         note: null,
         tone: "default",
         icon: "ri-team-line",
@@ -226,9 +222,9 @@ export default function FinanceAnalyticsSection() {
       {
         key: "net",
         label: "กำไรสุทธิ",
-        value: baht(data.net_total),
+        value: baht(data.totals.net_profit),
         note: null,
-        tone: data.net_total >= 0 ? "positive" : "negative",
+        tone: data.totals.net_profit >= 0 ? "positive" : "negative",
         icon: "ri-trend-up-line",
       },
     ];
@@ -268,12 +264,12 @@ export default function FinanceAnalyticsSection() {
           id="music-school-reports-finance-period"
           className="music-school-reports-finance__period flex items-center gap-2"
         >
-          {PERIOD_OPTIONS.map((opt) => {
-            const active = months === opt.months;
+          {YEAR_OPTIONS.map((optionYear) => {
+            const active = year === optionYear;
             return (
               <Button
-                key={opt.months}
-                id={`music-school-reports-finance-period-${opt.months}`}
+                key={optionYear}
+                id={`music-school-reports-finance-period-${optionYear}`}
                 className={`music-school-reports-finance__period-btn h-8 px-3 text-xs ${
                   active
                     ? "bg-[#1b84ff] text-white hover:bg-[#156fd6]"
@@ -283,9 +279,9 @@ export default function FinanceAnalyticsSection() {
                 size="sm"
                 variant={active ? "default" : "outline"}
                 aria-pressed={active}
-                onClick={() => setMonths(opt.months)}
+                onClick={() => setYear(optionYear)}
               >
-                {opt.label}
+                {optionYear}
               </Button>
             );
           })}
@@ -405,7 +401,7 @@ export default function FinanceAnalyticsSection() {
               id="music-school-reports-finance-monthly-title"
               className="music-school-reports-finance__monthly-title text-base font-normal text-[#f5f5f5]"
             >
-              รายได้ vs รายจ่าย vs กำไร (รายเดือน)
+              รายได้ vs รายจ่าย vs กำไร (รายเดือน ปี {year})
             </h3>
             <p
               id="music-school-reports-finance-monthly-desc"
@@ -419,7 +415,7 @@ export default function FinanceAnalyticsSection() {
               id="music-school-reports-finance-monthly-empty"
               className="music-school-reports-finance__monthly-empty mt-6 rounded-lg bg-[#16181f] px-4 py-8 text-center text-xs text-[#6b6e7f] lg:text-sm"
             >
-              ยังไม่มีข้อมูลผลประกอบการในช่วงเวลานี้
+              ยังไม่มีข้อมูลผลประกอบการในปี {year}
             </p>
           ) : (
             <ChartContainer
@@ -468,7 +464,7 @@ export default function FinanceAnalyticsSection() {
                 <Bar
                   id="music-school-reports-finance-monthly-teacher-cost"
                   className="music-school-reports-finance__monthly-teacher-cost"
-                  dataKey="teacher_cost"
+                  dataKey="teacher_net"
                   stackId="cost"
                   fill="var(--color-chart-4)"
                   maxBarSize={28}
@@ -486,7 +482,7 @@ export default function FinanceAnalyticsSection() {
                   id="music-school-reports-finance-monthly-net"
                   className="music-school-reports-finance__monthly-net"
                   type="monotone"
-                  dataKey="net"
+                  dataKey="net_profit"
                   stroke="var(--color-chart-2)"
                   strokeWidth={2}
                   dot={{ r: 3 }}

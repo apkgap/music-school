@@ -173,7 +173,12 @@ export default function StudentInsights() {
     count: {
       label: "นักเรียน",
       color: "var(--color-chart-1)",
-      formatter: (value) => `${value} คน`,
+      formatter: (value, entry) => {
+        const top = (
+          entry as { payload?: { top_instrument?: string } } | undefined
+        )?.payload?.top_instrument;
+        return `${value} คน${top ? ` · นิยมสุด ${top}` : ""}`;
+      },
     },
   };
   const genderConfig: ChartConfig = {
@@ -418,7 +423,7 @@ export default function StudentInsights() {
                 id="music-school-dash-students-ages-desc"
                 className="music-school-dash-students__ages-desc mt-0.5 text-xs text-[#6b6e7f]"
               >
-                จำนวนนักเรียนแยกตามกลุ่มอายุ
+                จำนวนนักเรียนแยกตามกลุ่มอายุ 4-6 / 7-12 / 13-18 / 19-25 / 26+ ปี
               </p>
               <ChartContainer
                 id="music-school-dash-students-ages-chart"
@@ -454,7 +459,20 @@ export default function StudentInsights() {
                     axisLine={false}
                     tick={AXIS_TICK}
                   />
-                  <ChartTooltip cursor={false} content={<ChartTooltipContent />} />
+                  <ChartTooltip
+                    cursor={false}
+                    content={
+                      <ChartTooltipContent
+                        labelFormatter={(_label, payload) => {
+                          const bucket = payload[0]?.payload as
+                            | { label?: string; sub?: string }
+                            | undefined;
+                          const label = String(bucket?.label ?? _label ?? "");
+                          return bucket?.sub ? `${label} (${bucket.sub})` : label;
+                        }}
+                      />
+                    }
+                  />
                   <Bar
                     id="music-school-dash-students-ages-bar"
                     className="music-school-dash-students__ages-bar"
