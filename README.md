@@ -13,6 +13,18 @@
 
 [เริ่มใช้งาน](#quick-start) · [URL และหน้าที่ใช้บ่อย](#urls) · [สถาปัตยกรรม](#architecture) · [ขั้นตอนการทำงาน](#workflows) · [API](#api) · [ตรวจสอบโปรเจกต์](#checks)
 
+## บริการและเครื่องมือที่ใช้รันระบบ
+
+| บริการหรือเครื่องมือ | ใช้ทำอะไร | ใช้เมื่อไร |
+| --- | --- | --- |
+| PostgreSQL 16 | เก็บข้อมูลบัญชี นักเรียน แพ็กเกจ และตารางเรียน | ในเครื่องรันผ่าน Docker Compose ส่วนตอน deploy ให้เชื่อม PostgreSQL ผ่าน `DATABASE_URL` |
+| Docker Compose | เปิด PostgreSQL และ pgAdmin ตามค่าจากไฟล์ `.env` | ใช้ตอนพัฒนาบนเครื่อง โดยเปิด pgAdmin เพิ่มเมื่อต้องการตรวจฐานข้อมูล |
+| Vercel | ตั้งเส้นทางให้ Next.js รับหน้าเว็บ และ Go รับ `/api/*`, `/uploads/*` และ `/health` | ใช้ตอน deploy ตามไฟล์ [`vercel.json`](vercel.json) |
+| GitHub Actions | รัน Go test/vet และตรวจ TypeScript, BEM และ Next.js build | รันอัตโนมัติเมื่อ push หรือเปิด pull request เข้า `main` หรือ `dev` ตาม [workflow](.github/workflows/ci.yml) |
+| ระบบไฟล์ของ Go API | เก็บภาพที่แปลงเป็น WebP ใน `UPLOAD_DIR` และเสิร์ฟผ่าน `/uploads/*` | ในเครื่องใช้โฟลเดอร์ `uploads` ส่วนการ deploy บน Vercel ต้องเพิ่มที่เก็บถาวรเพื่อให้ไฟล์อยู่ข้ามการรัน |
+
+ระบบล็อกอินตรวจรหัสผ่านกับ PostgreSQL และออก JWT ผ่าน HttpOnly cookie โดย Go API จึงเริ่มทดลองบนเครื่องได้ด้วย PostgreSQL, Go และ Node.js ตามขั้นตอนด้านล่าง
+
 ## ระบบทำอะไรได้บ้าง
 
 | งาน | สิ่งที่ทำได้ |
