@@ -23,7 +23,7 @@
   - `/students/analytics` (submenu นักเรียน): อายุเฉลี่ย/มัธยฐาน, histogram ช่วงอายุ, donut เพศ, bar tier, area นักเรียนเข้าใหม่ 12 เดือน
   - seed `018_seed_student_demographics.sql`: student_profiles 15 คน (เกิด/เพศ/tier) + กระจายวันสมัครเป็นกราฟเติบโต
 - [x] **Analytics dashboard APIs** — `/api/analytics/enrollment-heatmap|schedule-heatmap|age-distribution|financial-summary` (CTE + generate_series zero-fill, index 019) smoke ครบ 4 ตัวกับ DB จริง
-- [x] **หน้า `/analytics` (แดชบอร์ดวิเคราะห์)** — global filters ปี/เดือน/เครื่องดนตรี + KPI 4 ใบ + calendar heatmap GitHub-style (รายวัน/เดือน/ปี + tooltip สมัคร/เช็กอิน/คอร์สฮิต/ยอดเงิน) + matrix ความหนาแน่นตารางเรียน + histogram อายุ (4-6/7-12/13-18/19-25/26+ พร้อมเครื่องดนตรีฮิต) + donut นักเรียนต่อเครื่องดนตรี (นับครูประกอบด้วย) + stacked สมัครใหม่ vs ต่อคอร์สรายเดือน — submenu "แดชบอร์ดวิเคราะห์" under FINANCE
+- [x] **หน้า `/analytics` (แดชบอร์ดวิเคราะห์)** — global filters ปี/เดือน/เครื่องดนตรี + KPI 4 ใบ + calendar heatmap GitHub-style (รายวัน/เดือน/ปี + tooltip สมัคร/เช็กอิน/คอร์สฮิต/ยอดเงิน) + matrix ความหนาแน่นตารางเรียน + ภาพรวมการเงิน (bar รายรับ + เส้นกำไรสุทธิดashed ค่าตอบแทนครู + caption อัตรากำไรทั้งปี) + histogram อายุ + donut เครื่องดนตรี (นับครู) + stacked สมัครใหม่ vs ต่อคอร์ส — submenu under FINANCE
 - [ ] **Refresh token / session rotation** — ยังใช้ signed token อายุยาว (30 วันเมื่อ remember)
 - [x] **วันหยุดโรงเรียน** — ตาราง `holidays` + CRUD และบังคับใช้ใน CreateSchedules / UpdateSchedule / CreatePackageWithSchedules / แผนแพ็กเกจ (book/move)
 - [ ] **Availability รายครู** — ยังเป็นข้อความ `availability_note` เดิม

@@ -1,7 +1,15 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ComposedChart,
+  Line,
+  XAxis,
+  YAxis,
+} from "recharts";
 import PageSkeleton from "@/components/PageSkeleton";
 import EnrollmentHeatmap from "@/components/analytics/EnrollmentHeatmap";
 import ScheduleHeatmap from "@/components/analytics/ScheduleHeatmap";
@@ -37,6 +45,21 @@ const THAI_SHORT_MONTHS = [
   "ต.ค.",
   "พ.ย.",
   "ธ.ค.",
+];
+
+const THAI_FULL_MONTHS = [
+  "มกราคม",
+  "กุมภาพันธ์",
+  "มีนาคม",
+  "เมษายน",
+  "พฤษภาคม",
+  "มิถุนายน",
+  "กรกฎาคม",
+  "สิงหาคม",
+  "กันยายน",
+  "ตุลาคม",
+  "พฤศจิกายน",
+  "ธันวาคม",
 ];
 
 const THAI_INSTRUMENT_LABELS: Record<string, string> = {
@@ -108,6 +131,30 @@ const ageConfig: ChartConfig = {
   },
 };
 
+const financeComboConfig: ChartConfig = {
+  gross_revenue: {
+    label: "รายรับรวม",
+    color: "var(--color-chart-1)",
+    formatter: (value) => baht(Number(value)),
+  },
+  teacher_payout: {
+    label: "ค่าตอบแทนครู",
+    color: "var(--color-chart-3)",
+    formatter: (value) => baht(Number(value)),
+  },
+  net_profit: {
+    label: "กำไรสุทธิ",
+    color: "var(--color-chart-2)",
+    formatter: (value) => baht(Number(value)),
+  },
+};
+
+const financeComboTick = (value: number | string): string => {
+  const num = Number(value);
+  if (num >= 1000) return `${Math.round(num / 1000)}k฿`;
+  return String(num);
+};
+
 export default function AnalyticsPage() {
   const { data: schoolData } = useSchoolData();
 
@@ -173,6 +220,46 @@ export default function AnalyticsPage() {
       [...(finance?.months ?? [])].sort((a, b) => a.month.localeCompare(b.month)),
     [finance]
   );
+
+  const financeComboRows = useMemo(
+    () =>
+      financeMonths.map((item) => {
+        const [monthYear, monthNumber] = item.month.split("-");
+        const shortName =
+          THAI_SHORT_MONTHS[Number(monthNumber) - 1] ?? monthNumber;
+        const label = `${shortName} ${String((Number(monthYear) + 543) % 100).padStart(2, "0")}`;
+        return {
+          monthKey: item.month,
+          label,
+          gross_revenue: item.gross_revenue,
+          teacher_payout: item.teacher_payout,
+          net_profit: item.net_profit,
+          margin:
+            item.gross_revenue > 0
+              ? Math.round((item.net_profit / item.gross_revenue) * 1000) / 10
+              : null,
+        };
+      }),
+    [financeMonths]
+  );
+
+  const financeComboMargin = useMemo(() => {
+    const gross = financeComboRows.reduce(
+      (sum, row) => sum + row.gross_revenue,
+      0
+    );
+    const net = financeComboRows.reduce((sum, row) => sum + row.net_profit, 0);
+    return gross > 0 ? Math.round((net / gross) * 1000) / 10 : null;
+  }, [financeComboRows]);
+
+  const financeComboEmpty =
+    financeComboRows.length === 0 ||
+    financeComboRows.every(
+      (row) =>
+        row.gross_revenue === 0 &&
+        row.teacher_payout === 0 &&
+        row.net_profit === 0
+    );
 
   const selectedMonth = useMemo<FinancialSummaryMonth | null>(() => {
     if (month === "all") return null;
@@ -492,6 +579,125 @@ export default function AnalyticsPage() {
       <EnrollmentHeatmap year={year} instrument={instrument} />
 
       <ScheduleHeatmap year={year} />
+
+      <Card
+        id="music-school-dash-finance-card"
+        className="music-school-dash__finance-card bg-[#111217] p-4 lg:p-5"
+      >
+        <div
+          id="music-school-dash-finance-heading"
+          className="music-school-dash__finance-heading"
+        >
+          <h2
+            id="music-school-dash-finance-title"
+            className="music-school-dash__finance-title text-base font-normal text-[#f5f5f5]"
+          >
+            ภาพรวมการเงิน
+          </h2>
+          <p
+            id="music-school-dash-finance-desc"
+            className="music-school-dash__finance-desc mt-0.5 text-xs text-[#9a9cae] lg:text-sm"
+          >
+            รายรับรวมเทียบกำไรสุทธิหลังหักค่าตอบแทนครูและเงินเดือนพนักงาน รายเดือน
+          </p>
+        </div>
+        {financeComboEmpty ? (
+          <p
+            id="music-school-dash-finance-empty"
+            className="music-school-dash__finance-empty mt-6 rounded-lg bg-[#16181f] px-4 py-8 text-center text-xs text-[#6b6e7f] lg:text-sm"
+          >
+            ยังไม่มีข้อมูลรายรับและกำไรสุทธิในช่วงนี้
+          </p>
+        ) : (
+          <ChartContainer
+            id="music-school-dash-finance-chart"
+            config={financeComboConfig}
+            className="music-school-dash__finance-chart mt-4 aspect-auto h-[320px] w-full"
+          >
+            <ComposedChart
+              id="music-school-dash-finance-plot"
+              className="music-school-dash__finance-plot"
+              data={financeComboRows}
+              margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
+            >
+              <CartesianGrid
+                id="music-school-dash-finance-grid"
+                className="music-school-dash__finance-grid"
+                vertical={false}
+              />
+              <XAxis
+                id="music-school-dash-finance-x"
+                className="music-school-dash__finance-x"
+                dataKey="label"
+                tickLine={false}
+                axisLine={false}
+                tick={AXIS_TICK}
+              />
+              <YAxis
+                id="music-school-dash-finance-y"
+                className="music-school-dash__finance-y"
+                width={56}
+                tickLine={false}
+                axisLine={false}
+                tick={AXIS_TICK}
+                tickFormatter={financeComboTick}
+              />
+              <ChartTooltip
+                cursor={false}
+                content={
+                  <ChartTooltipContent
+                    labelFormatter={(label, payload) => {
+                      const row = payload[0]?.payload;
+                      const [tipYear, tipMonth] = String(
+                        row?.monthKey ?? ""
+                      ).split("-");
+                      const fullName =
+                        THAI_FULL_MONTHS[Number(tipMonth) - 1];
+                      if (!fullName) return String(label ?? "");
+                      return `${fullName} ${Number(tipYear) + 543}`;
+                    }}
+                  />
+                }
+              />
+              <Bar
+                id="music-school-dash-finance-bar"
+                className="music-school-dash__finance-bar"
+                dataKey="gross_revenue"
+                fill="var(--color-chart-1)"
+                radius={[6, 6, 0, 0]}
+                maxBarSize={32}
+              />
+              <Line
+                id="music-school-dash-finance-line-teacher"
+                className="music-school-dash__finance-line-teacher"
+                type="monotone"
+                dataKey="teacher_payout"
+                stroke="var(--color-chart-3)"
+                strokeWidth={1.5}
+                strokeDasharray="4 4"
+                dot={false}
+              />
+              <Line
+                id="music-school-dash-finance-line-net"
+                className="music-school-dash__finance-line-net"
+                type="monotone"
+                dataKey="net_profit"
+                stroke="var(--color-chart-2)"
+                strokeWidth={2}
+                dot={{ r: 3 }}
+              />
+            </ComposedChart>
+          </ChartContainer>
+        )}
+        {financeComboRows.length > 0 && financeComboMargin !== null ? (
+          <p
+            id="music-school-dash-finance-caption"
+            className="music-school-dash__finance-caption mt-2 text-xs text-[#6b6e7f]"
+          >
+            {`อัตรากำไรทั้งปี ${formatNumber(financeComboMargin)}%`}
+          </p>
+        ) : null}
+      </Card>
 
       <div
         id="music-school-dash-detail-grid"
