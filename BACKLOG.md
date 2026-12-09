@@ -17,7 +17,7 @@
   - Engine ภาษี/ประกันสังคมอยู่ใน `internal/service/payroll_tax.go` + unit test ผ่านตามตัวอย่าง rd.go.th (เงินเดือน 50,000 → หัก 1,716.66/เดือน, โบนัส/OT เพิ่มแบบขั้นบันไดสะสม, ธ.ค. ปัดเศษยอดคงเหลือ)
   - ประกันสังคม 5/5 ฐานขั้นสูงเท่าที่กฎหมายแต่ละปี (≤2568: 15,000 → 2569–71: 17,500 → …), PVD 0 หรือ 2–15% ทั้งสองฝ่าย, เบี้ยเลี้ยงยกเว้นฐานภาษี+สมทบ
   - รอบจ่ายสถานะ draft→approved→paid, สร้างซ้ำ/แก้รายการเฉพาะ draft, paid ห้ามลบ (ทำรอบแก้)
-- [ ] **ภาษีหัก ณ ที่จ่ายครู (ค่าตอบแทน 40(2) 3%)** — ยังไม่บวกใน `teacher_payouts` (ดูหัวข้อ "แนวทางระบบการเงิน" ข้อ 1)
+- [x] **ภาษีหัก ณ ที่จ่ายครู (ค่าตอบแทน 40(2))** — คอลัมน์ `tax_rate/tax_amount/net_amount` ใน `teacher_payouts` (migration 017, ค่าเริ่มต้น 3% แก้ต่อรายการได้, สืบทอดอัตราจากรอบก่อน) + `GET /api/teacher-payouts/wht` สรุป ภ.ง.ด.3 รายเดือน + คอลัมน์หัก/สุทธิและปุ่ม CSV ใน UI
 - [ ] **Refresh token / session rotation** — ยังใช้ signed token อายุยาว (30 วันเมื่อ remember)
 - [x] **วันหยุดโรงเรียน** — ตาราง `holidays` + CRUD และบังคับใช้ใน CreateSchedules / UpdateSchedule / CreatePackageWithSchedules / แผนแพ็กเกจ (book/move)
 - [ ] **Availability รายครู** — ยังเป็นข้อความ `availability_note` เดิม
@@ -30,11 +30,12 @@
 ## ความปลอดภัย / RBAC
 
 - [x] จำกัด role writes: courses/rooms → admin; packages/schedules/attendance/lesson-logs → admin|teacher; payments void, holidays writes, audit → admin (ดู route table ใน `backend/cmd/api/main.go`)
-- [ ] Rate limit บน `POST /api/auth/login`
+- [x] Rate limit บน `POST /api/auth/login` (พร้อม forgot/reset) — 10 ครั้ง/IP+บัญชี ต่อนาที → 429 + Retry-After (`internal/auth/ratelimit.go`, มี unit test)
 
 ## Frontend
 
-- [ ] **หน้า role ครู** — "ตารางสอนของฉัน" (ข้อมูลพร้อมแล้วจาก `/api/schedules`, ขอแค่ default filter = ตัวเอง)
+- [x] **หน้า role ครู** — `/schedules` เปิดมาด้วยตัวกรอง "ครู" = ตัวเองอัตโนมัติสำหรับ role teacher (แก้/ล้างได้)
+- [x] **ลบหน้าทดลอง test-upload** — พร้อม reference ใน nav/TopBar/dashboard (การ์ดใหม่เป็น shortcut เงินเดือน)
 - [ ] **Student portal** — พอร์ทัลนักเรียนดูตาราง/ประวัติ/session เหลือ
 - [x] **หน้ารายงาน** — `/reports` การ์ดสถิติ + กราฟแท่ง + ตาราง % มาเรียน + ปุ่ม CSV
 - [x] **หน้าการเงิน** — `/billing` 2 แท็บ: เงินเข้า (นักเรียน) และ ค่าตอบแทน (ครู) พร้อมปุ่มคำนวณจากเช็กชื่อ, full pagination ทั้งคู่
@@ -53,6 +54,7 @@
 
 ## หมายเหตุค้าง
 
+- แก้แล้ว: `ImageUploader` ไม่บอก "Backend ยังไม่เปิด" หลอกอีก (ข้อความตรงสาเหตุ + fallback เดิมยังทำงาน)
 - `frontend/src/components/ImageUploader.tsx:40` ยังขึ้นข้อความ "Backend ยังไม่เปิด" ทั้งที่ `POST /upload` มีแล้ว
 - `golang.org/x/term`, `golang.org/x/sys` ถูก declare ใน `backend/go.mod` แต่ไม่ได้ใช้ (รัน `go mod tidy`)
 - ต้องรัน migration ใหม่: `go -C backend run ./cmd/migrate -seed` เพื่อสร้างตาราง + seed dev ถึง `016` (payments/holidays/audit_logs/password_reset_tokens, teacher_payouts, payroll, payroll_plus, member_registration, seed_finance_mock)

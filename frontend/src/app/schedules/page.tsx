@@ -4,7 +4,7 @@ import { format, isValid, parseISO } from "date-fns";
 import { th } from "date-fns/locale";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import PageSkeleton from "@/components/PageSkeleton";
 import PercentBar from "@/components/PercentBar";
 import StatusBadge from "@/components/StatusBadge";
@@ -29,6 +29,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { useSchoolData } from "@/hooks/useSchoolData";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
 import {
   bulkCheckIn,
   cancelSchedule,
@@ -47,6 +48,7 @@ const STATUS_ICON_COLOR: Record<Schedule["status"], string> = {
 
 export default function SchedulesPage() {
   const router = useRouter();
+  const { user } = useCurrentUser();
   const { data: schoolData, loading, setData, reload } = useSchoolData();
   const schedules = schoolData.schedules;
   const enrollments = schoolData.enrollments;
@@ -63,6 +65,14 @@ export default function SchedulesPage() {
   );
   const [filterDate, setFilterDate] = useState("2026-12-06");
   const [filterTeacherId, setFilterTeacherId] = useState("");
+  const selfFilteredRef = useRef(false);
+
+  useEffect(() => {
+    if (user?.role === "teacher" && !selfFilteredRef.current) {
+      selfFilteredRef.current = true;
+      setFilterTeacherId(user.id);
+    }
+  }, [user]);
   const [filterRoom, setFilterRoom] = useState("");
   const [filterInstrument, setFilterInstrument] = useState("");
   const [conflictNotice, setConflictNotice] = useState<string | null>(null);

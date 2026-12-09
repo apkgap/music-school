@@ -287,6 +287,9 @@ export interface TeacherPayout {
   sessions_count: number;
   rate_per_session: number;
   amount: number;
+  tax_rate: number;
+  tax_amount: number;
+  net_amount: number;
   status: PayoutStatus;
   paid_at?: string | null;
   note?: string | null;
@@ -300,6 +303,15 @@ export interface PayoutListResult {
   items: TeacherPayout[];
   total: number; // sum of non-voided amounts (THB)
   count: number; // total rows matching the filter
+}
+
+export interface TeacherWithholdingRow {
+  teacher_id: string;
+  teacher_name: string;
+  payout_count: number;
+  gross: number;
+  tax: number;
+  net: number;
 }
 
 export interface Position {

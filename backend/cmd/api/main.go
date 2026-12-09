@@ -103,11 +103,12 @@ func main() {
 
 	// Health & API routes
 	r.Get("/health", healthHandler.Check)
+	loginLimiter := auth.NewLoginRateLimiter(time.Minute, 10)
 	r.Route("/api", func(r chi.Router) {
-		r.Post("/auth/login", authHandler.Login)
+		r.With(loginLimiter.Middleware).Post("/auth/login", authHandler.Login)
+		r.With(loginLimiter.Middleware).Post("/auth/forgot-password", authHandler.ForgotPassword)
+		r.With(loginLimiter.Middleware).Post("/auth/reset-password", authHandler.ResetPassword)
 		r.Post("/auth/logout", authHandler.Logout)
-		r.Post("/auth/forgot-password", authHandler.ForgotPassword)
-		r.Post("/auth/reset-password", authHandler.ResetPassword)
 		r.Group(func(r chi.Router) {
 			r.Use(auth.RequireAuth(cfg.JWTSecret))
 			r.Use(auth.RequireActiveUser(func(ctx context.Context, id string) (string, bool, error) {
@@ -176,6 +177,7 @@ func main() {
 			staff.Post("/payments", paymentHandler.Create)
 			admin.Delete("/payments/{id}", paymentHandler.Void)
 			staff.Get("/teacher-payouts", payoutHandler.List)
+			admin.Get("/teacher-payouts/wht", payoutHandler.Withholding)
 			admin.Post("/teacher-payouts/generate", payoutHandler.Generate)
 			admin.Patch("/teacher-payouts/{id}", payoutHandler.Update)
 			admin.Delete("/teacher-payouts/{id}", payoutHandler.Void)

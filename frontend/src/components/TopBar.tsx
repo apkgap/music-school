@@ -18,7 +18,6 @@ const QUICK_LINKS = [
   { label: "ความถนัดดนตรี", href: "/specialties", icon: "ri-music-2-line" },
   { label: "ครูผู้สอน", href: "/teachers", icon: "ri-user-star-line" },
   { label: "บันทึกผลการเรียน", href: "/lesson-logs", icon: "ri-file-list-3-line" },
-  { label: "Upload WebP", href: "/test-upload", icon: "ri-image-2-line" },
 ];
 
 function getBreadcrumb(pathname: string): { section: string; page: string } {
@@ -61,8 +60,11 @@ function getBreadcrumb(pathname: string): { section: string; page: string } {
   if (pathname.startsWith("/settings")) {
     return { section: "Music School", page: "ตั้งค่า" };
   }
-  if (pathname.startsWith("/test-upload")) {
-    return { section: "Dev", page: "Upload WebP" };
+  if (pathname.startsWith("/payroll")) {
+    return { section: "Music School", page: "เงินเดือนพนักงาน" };
+  }
+  if (pathname.startsWith("/payslips")) {
+    return { section: "Music School", page: "สลิปของฉัน" };
   }
   if (pathname.startsWith("/login")) {
     return { section: "Dev", page: "เข้าสู่ระบบ" };

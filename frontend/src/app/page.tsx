@@ -609,42 +609,42 @@ export default function DashboardPage() {
             </div>
           </Card>
 
-          {/* WebP Upload Shortcut Card */}
+          {/* Payroll Shortcut Card */}
           <Card
-            id="music-school-dashboard-upload-shortcut"
-            className="music-school-dashboard__card music-school-dashboard__card--upload p-5"
+            id="music-school-dashboard-payroll-shortcut"
+            className="music-school-dashboard__card music-school-dashboard__card--payroll p-5"
           >
             <div id="music-school-dashboard-card-header-3" className="music-school-dashboard__card-header flex items-start gap-3.5">
               <div id="music-school-dashboard-card-icon-2" className="music-school-dashboard__card-icon music-school-dashboard__card-icon--primary flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#16181f] text-[#6b6e7f]">
-                <i id="music-school-dashboard-icon-4-2" className="music-school-dashboard__icon ri-image-2-line text-xl" />
+                <i id="music-school-dashboard-icon-4-2" className="music-school-dashboard__icon ri-hand-coin-line text-xl" />
               </div>
               <div id="music-school-dashboard-card-heading-3" className="music-school-dashboard__card-heading min-w-0 flex-1">
                 <h3
-                  id="music-school-dashboard-upload-title"
+                  id="music-school-dashboard-payroll-title"
                   className="music-school-dashboard__card-title text-xs lg:text-sm font-normal text-[#f5f5f5]"
                 >
-                  ทดสอบอัปโหลด WebP (~50KB)
+                  เงินเดือน & ค่าตอบแทน
                 </h3>
                 <p id="music-school-dashboard-card-desc-3" className="music-school-dashboard__card-desc mt-1 text-xs lg:text-sm text-[#9a9cae]">
-                  อัปโหลดและบีบอัดรูปภาพบันทึกการสอนผ่าน Go Image Utility
+                  จ่ายเงินเดือนพนักงาน หัก 3% ค่าตอบแทนครู และแบบนำส่ง สปส./ภ.ง.ด.
                 </p>
               </div>
             </div>
 
             <div id="music-school-dashboard-card-actions" className="music-school-dashboard__card-actions mt-4">
               <Button
-                id="music-school-dashboard-upload-btn-wrap"
+                id="music-school-dashboard-payroll-btn-wrap"
                 variant="secondary"
                 asChild
-                className="music-school-dashboard__upload-btn-wrap w-full bg-[#16181f] text-[#f5f5f5] hover:bg-[#1b1d26]"
+                className="music-school-dashboard__payroll-btn-wrap w-full bg-[#16181f] text-[#f5f5f5] hover:bg-[#1b1d26]"
               >
                 <Link
-                  id="music-school-dashboard-upload-btn"
-                  href="/test-upload"
-                  className="music-school-dashboard__upload-btn gap-1.5"
+                  id="music-school-dashboard-payroll-btn"
+                  href="/payroll"
+                  className="music-school-dashboard__payroll-btn gap-1.5"
                 >
-                  <i id="music-school-dashboard-action-icon-3" className="music-school-dashboard__action-icon ri-upload-cloud-2-line text-xs lg:text-sm" />
-                  ไปหน้า Upload WebP
+                  <i id="music-school-dashboard-action-icon-3" className="music-school-dashboard__action-icon ri-file-text-line text-xs lg:text-sm" />
+                  ไปหน้าเงินเดือนพนักงาน
                 </Link>
               </Button>
             </div>

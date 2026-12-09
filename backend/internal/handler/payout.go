@@ -76,3 +76,14 @@ func (h *PayoutHandler) Void(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, apiResponse{Success: true, Data: voided})
 }
+
+// Withholding handles GET /api/teacher-payouts/wht?year=&month= (ภ.ง.ด.3).
+func (h *PayoutHandler) Withholding(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	rows, err := h.svc.Withholding(r.Context(), q.Get("year"), q.Get("month"))
+	if err != nil {
+		handleServiceError(w, "payout withholding", err)
+		return
+	}
+	writeJSON(w, http.StatusOK, apiResponse{Success: true, Data: rows})
+}

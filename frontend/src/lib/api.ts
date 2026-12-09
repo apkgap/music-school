@@ -18,6 +18,7 @@ import type {
   PaymentRecord,
   PayoutListResult,
   TeacherPayout,
+  TeacherWithholdingRow,
   PayrollRun,
   Payslip,
   Position,
@@ -706,8 +707,18 @@ export async function generateTeacherPayouts(
 
 export interface UpdatePayoutPayload {
   rate_per_session?: number;
+  tax_rate?: number;
   note?: string;
   mark_paid?: boolean;
+}
+
+export async function fetchTeacherPayoutWithholding(params: {
+  year: number;
+  month: number;
+}): Promise<TeacherWithholdingRow[]> {
+  return apiRequest<TeacherWithholdingRow[]>(
+    `/api/teacher-payouts/wht${buildQueryString(params)}`
+  );
 }
 
 export async function updateTeacherPayout(

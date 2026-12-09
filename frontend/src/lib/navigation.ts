@@ -93,16 +93,4 @@ export const NAV_GROUPS: NavGroup[] = [
       { label: "ตั้งค่า", href: "/settings", icon: "ri-settings-3-line" },
     ],
   },
-  {
-    id: "DEV",
-    title: "DEV",
-    items: [
-      {
-        label: "Upload WebP",
-        href: "/test-upload",
-        icon: "ri-upload-cloud-2-line",
-        badge: "WebP",
-      },
-    ],
-  },
 ];

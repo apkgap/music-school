@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 	"time"
 
@@ -21,6 +22,10 @@ type PayoutService struct {
 func NewPayoutService(repo *repository.PayoutRepository, auditRepo *repository.AuditRepository) *PayoutService {
 	return &PayoutService{repo: repo, auditRepo: auditRepo}
 }
+
+// defaultPayoutTaxRate is the statutory withholding percentage for teacher
+// compensation paid as freelance service income (จ้างทำของ 40(2)).
+const defaultPayoutTaxRate = 3.0
 
 // List returns payouts for the requested window; teachers always see only
 // their own rows regardless of the teacher_id parameter.
@@ -113,11 +118,12 @@ func (s *PayoutService) Generate(ctx context.Context, actorID string, req model.
 
 	out := make([]model.TeacherPayout, 0, len(counts))
 	for _, c := range counts {
-		rate, ok := rates[c.TeacherID]
-		if !ok {
-			rate = req.DefaultRate
+		rate, taxRate := req.DefaultRate, defaultPayoutTaxRate
+		if prev, ok := rates[c.TeacherID]; ok {
+			rate = prev.Rate
+			taxRate = prev.TaxRate
 		}
-		p, _, err := s.repo.UpsertDraft(ctx, c.TeacherID, from, to, c.Sessions, rate, actorID)
+		p, _, err := s.repo.UpsertDraft(ctx, c.TeacherID, from, to, c.Sessions, rate, taxRate, actorID)
 		if err != nil {
 			return out, fmt.Errorf("generate payout for %s: %w", c.Name, err)
 		}
@@ -141,6 +147,9 @@ func (s *PayoutService) Update(ctx context.Context, actorID, id string, req mode
 	if req.RatePerSession != nil && *req.RatePerSession < 0 {
 		return model.TeacherPayout{}, fmt.Errorf("%w: rate_per_session must not be negative", ErrInvalidInput)
 	}
+	if req.TaxRate != nil && (*req.TaxRate < 0 || *req.TaxRate > 30) {
+		return model.TeacherPayout{}, fmt.Errorf("%w: tax_rate must be between 0 and 30", ErrInvalidInput)
+	}
 	var note *string
 	if req.Note != nil {
 		trimmed := strings.TrimSpace(*req.Note)
@@ -151,8 +160,8 @@ func (s *PayoutService) Update(ctx context.Context, actorID, id string, req mode
 	if err != nil {
 		return model.TeacherPayout{}, err
 	}
-	if req.RatePerSession != nil || note != nil {
-		updated, err := s.repo.UpdateDraft(ctx, id, req.RatePerSession, note)
+	if req.RatePerSession != nil || req.TaxRate != nil || note != nil {
+		updated, err := s.repo.UpdateDraft(ctx, id, req.RatePerSession, req.TaxRate, note)
 		if err != nil {
 			return model.TeacherPayout{}, fmt.Errorf("update payout: %w", err)
 		}
@@ -171,6 +180,8 @@ func (s *PayoutService) Update(ctx context.Context, actorID, id string, req mode
 		"amount":     result.Amount,
 		"status":     result.Status,
 		"rate":       result.RatePerSession,
+		"tax_rate":   result.TaxRate,
+		"net":        result.NetAmount,
 	})
 	return result, nil
 }
@@ -189,4 +200,20 @@ func (s *PayoutService) Void(ctx context.Context, actorID, id string) (model.Tea
 		"amount":     voided.Amount,
 	})
 	return voided, nil
+}
+
+// Withholding returns the monthly ภ.ง.ด.3 aggregate of teacher payments
+// (gross, withheld tax, net) for payouts whose period ends in that month.
+func (s *PayoutService) Withholding(ctx context.Context, year, month string) ([]model.PayoutWithholdingRow, error) {
+	y, err := strconv.Atoi(strings.TrimSpace(year))
+	if err != nil || y < 2000 || y > 2100 {
+		return nil, fmt.Errorf("%w: year must be a valid 4-digit year", ErrInvalidInput)
+	}
+	m, err := strconv.Atoi(strings.TrimSpace(month))
+	if err != nil || m < 1 || m > 12 {
+		return nil, fmt.Errorf("%w: month must be 1-12", ErrInvalidInput)
+	}
+	start := time.Date(y, time.Month(m), 1, 12, 0, 0, 0, time.UTC)
+	end := start.AddDate(0, 1, 0)
+	return s.repo.ListWithholding(ctx, start, end)
 }

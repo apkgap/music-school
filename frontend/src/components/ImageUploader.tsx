@@ -36,8 +36,7 @@ export default function ImageUploader({ value, onChange }: ImageUploaderProps) {
         });
       }
     } catch {
-      // Fallback to local mock preview when Go backend isn't running
-      setNotice("Backend ยังไม่เปิด — ใช้รูปตัวอย่างในเบราว์เซอร์แทนชั่วคราว");
+      setNotice("อัปโหลดไม่สำเร็จ — ใช้ตัวอย่างรูปในเครื่องแทนชั่วคราว กรุณาลองใหม่อีกครั้ง");
       onChange({
         url: preview,
         relativePath: `mock/${file.name}`,
