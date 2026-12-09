@@ -917,8 +917,43 @@ export default function EnrollmentHeatmap({
         ) : (
           <div
             id="music-school-dash-enroll-year"
-            className="music-school-dash-enroll__year space-y-2"
+            className="music-school-dash-enroll__year divide-y divide-[#1e2028] overflow-hidden rounded-2xl border border-[#1e2028] bg-[#16181f]"
           >
+            <div
+              id="music-school-dash-enroll-year-head"
+              className="music-school-dash-enroll__year-head flex items-center gap-3 bg-[#14161c] px-4 py-2.5 lg:gap-4"
+            >
+              <span
+                id="music-school-dash-enroll-year-head-year"
+                className="music-school-dash-enroll__year-head-year w-12 shrink-0 text-[10px] text-[#6b6e7f] lg:text-xs"
+              >
+                ปี
+              </span>
+              <span
+                id="music-school-dash-enroll-year-head-share"
+                className="music-school-dash-enroll__year-head-share min-w-0 flex-1 text-[10px] text-[#6b6e7f] lg:text-xs"
+              >
+                {metric === "revenue" ? "สัดส่วนรายรับ" : "สัดส่วนกิจกรรม"}
+              </span>
+              <span
+                id="music-school-dash-enroll-year-head-enroll"
+                className="music-school-dash-enroll__year-head-enroll w-20 shrink-0 text-right text-[10px] text-[#6b6e7f] lg:text-xs"
+              >
+                สมัครใหม่
+              </span>
+              <span
+                id="music-school-dash-enroll-year-head-checkin"
+                className="music-school-dash-enroll__year-head-checkin w-20 shrink-0 text-right text-[10px] text-[#6b6e7f] lg:text-xs"
+              >
+                เช็กอิน
+              </span>
+              <span
+                id="music-school-dash-enroll-year-head-revenue"
+                className="music-school-dash-enroll__year-head-revenue w-24 shrink-0 text-right text-[10px] text-[#6b6e7f] lg:text-xs"
+              >
+                ยอดเงิน
+              </span>
+            </div>
             {data.years.map((item) => {
               const enrollPct =
                 yearTotals.enrollments > 0
@@ -928,90 +963,63 @@ export default function EnrollmentHeatmap({
                 yearTotals.revenue > 0
                   ? Math.round((item.revenue / yearTotals.revenue) * 100)
                   : 0;
+              const sharePct = metric === "revenue" ? revenuePct : enrollPct;
               const be = item.year + 543;
               return (
                 <div
                   key={item.year}
                   id={`music-school-dash-enroll-year-row-${item.year}`}
-                  className="music-school-dash-enroll__year-row flex items-center gap-3 rounded-xl border border-[#1e2028] bg-[#16181f] px-3 py-3 transition-colors hover:border-[#23252f]"
+                  className="music-school-dash-enroll__year-row flex items-center gap-3 px-4 py-3.5 transition-colors hover:bg-[#1a1c24] lg:gap-4"
                   title={`สมัครใหม่ ${item.enrollments} คน เช็กอิน ${item.checkins} ครั้ง ยอดเงิน ${baht(item.revenue)}`}
                 >
                   <span
                     id={`music-school-dash-enroll-year-label-${item.year}`}
-                    className="music-school-dash-enroll__year-label w-14 shrink-0 text-sm tabular-nums text-[#f5f5f5]"
+                    className="music-school-dash-enroll__year-label w-12 shrink-0 text-sm font-semibold tabular-nums text-[#f5f5f5]"
                   >
                     {String(be)}
                   </span>
                   <div
-                    id={`music-school-dash-enroll-year-bars-${item.year}`}
-                    className="music-school-dash-enroll__year-bars min-w-0 flex-1 space-y-2"
+                    id={`music-school-dash-enroll-year-share-${item.year}`}
+                    className="music-school-dash-enroll__year-share flex min-w-0 flex-1 items-center gap-2.5"
                   >
                     <div
-                      id={`music-school-dash-enroll-year-enroll-line-${item.year}`}
-                      className={`music-school-dash-enroll__year-enroll-line flex items-center gap-2 transition-opacity ${
-                        metric === "revenue" ? "opacity-30" : ""
-                      }`}
+                      id={`music-school-dash-enroll-year-track-${item.year}`}
+                      className="music-school-dash-enroll__year-track h-1.5 min-w-0 flex-1 overflow-hidden rounded-full bg-[#1b1d26]"
                     >
-                      <span
-                        id={`music-school-dash-enroll-year-enroll-caption-${item.year}`}
-                        className="music-school-dash-enroll__year-enroll-caption w-14 shrink-0 text-[10px] text-[#6b6e7f] lg:text-xs"
-                      >
-                        สมัคร
-                      </span>
                       <div
-                        id={`music-school-dash-enroll-year-enroll-track-${item.year}`}
-                        className="music-school-dash-enroll__year-enroll-track h-2.5 flex-1 overflow-hidden rounded-full bg-[#16181f] ring-1 ring-[#23252f]"
-                      >
-                        <div
-                          id={`music-school-dash-enroll-year-enroll-bar-${item.year}`}
-                          className="music-school-dash-enroll__year-enroll-bar h-full rounded-full bg-[#4ade80] transition-all duration-300"
-                          style={{ width: `${Math.max(enrollPct, 2)}%` }}
-                        />
-                      </div>
-                      <span
-                        id={`music-school-dash-enroll-year-enroll-value-${item.year}`}
-                        className="music-school-dash-enroll__year-enroll-value w-20 shrink-0 text-right text-xs tabular-nums text-[#9a9cae]"
-                      >
-                        {`${item.enrollments.toLocaleString("th-TH")} คน`}
-                      </span>
+                        id={`music-school-dash-enroll-year-fill-${item.year}`}
+                        className={`music-school-dash-enroll__year-fill h-full rounded-full transition-all duration-500 ${
+                          metric === "revenue"
+                            ? "bg-[#f6c000] shadow-[0_0_10px_rgba(246,192,0,0.35)]"
+                            : "bg-[#4ade80] shadow-[0_0_10px_rgba(74,222,128,0.3)]"
+                        }`}
+                        style={{ width: `${Math.max(sharePct, 2)}%` }}
+                      />
                     </div>
-                    <div
-                      id={`music-school-dash-enroll-year-revenue-line-${item.year}`}
-                      className={`music-school-dash-enroll__year-revenue-line flex items-center gap-2 transition-opacity ${
-                        metric === "activity" ? "opacity-30" : ""
-                      }`}
+                    <span
+                      id={`music-school-dash-enroll-year-pct-${item.year}`}
+                      className="music-school-dash-enroll__year-pct w-9 shrink-0 text-right text-[10px] tabular-nums text-[#6b6e7f]"
                     >
-                      <span
-                        id={`music-school-dash-enroll-year-revenue-caption-${item.year}`}
-                        className="music-school-dash-enroll__year-revenue-caption w-14 shrink-0 text-[10px] text-[#6b6e7f] lg:text-xs"
-                      >
-                        ยอดเงิน
-                      </span>
-                      <div
-                        id={`music-school-dash-enroll-year-revenue-track-${item.year}`}
-                        className="music-school-dash-enroll__year-revenue-track h-2.5 flex-1 overflow-hidden rounded-full bg-[#16181f] ring-1 ring-[#23252f]"
-                      >
-                        <div
-                          id={`music-school-dash-enroll-year-revenue-bar-${item.year}`}
-                          className={`music-school-dash-enroll__year-revenue-bar h-full rounded-full transition-all duration-300 ${
-                            metric === "revenue" ? "bg-[#f6c000]" : "bg-[#d9f9e7]"
-                          }`}
-                          style={{ width: `${Math.max(revenuePct, 2)}%` }}
-                        />
-                      </div>
-                      <span
-                        id={`music-school-dash-enroll-year-revenue-value-${item.year}`}
-                        className="music-school-dash-enroll__year-revenue-value w-20 shrink-0 text-right text-xs tabular-nums text-[#17c653]"
-                      >
-                        {baht(item.revenue)}
-                      </span>
-                    </div>
+                      {`${sharePct}%`}
+                    </span>
                   </div>
                   <span
-                    id={`music-school-dash-enroll-year-checkins-${item.year}`}
-                    className="music-school-dash-enroll__year-checkins w-28 shrink-0 text-right text-xs tabular-nums text-[#9a9cae]"
+                    id={`music-school-dash-enroll-year-enrollments-${item.year}`}
+                    className="music-school-dash-enroll__year-enrollments w-20 shrink-0 text-right text-sm tabular-nums text-[#f5f5f5]"
                   >
-                    {`เช็กอิน ${item.checkins.toLocaleString("th-TH")}`}
+                    {item.enrollments.toLocaleString("th-TH")}
+                  </span>
+                  <span
+                    id={`music-school-dash-enroll-year-checkins-${item.year}`}
+                    className="music-school-dash-enroll__year-checkins w-20 shrink-0 text-right text-sm tabular-nums text-[#9a9cae]"
+                  >
+                    {item.checkins.toLocaleString("th-TH")}
+                  </span>
+                  <span
+                    id={`music-school-dash-enroll-year-revenue-${item.year}`}
+                    className="music-school-dash-enroll__year-revenue w-24 shrink-0 text-right text-sm tabular-nums text-[#f6c000]"
+                  >
+                    {baht(item.revenue)}
                   </span>
                 </div>
               );
