@@ -55,6 +55,13 @@ const GENDER_FILLS = [
 
 const AXIS_TICK = { fill: "#6b6e7f", fontSize: 12 };
 
+const CHART_TABS = [
+  { key: "age", label: "ช่วงอายุ", icon: "ri-bar-chart-2-line" },
+  { key: "gender", label: "เพศ", icon: "ri-pie-chart-2-line" },
+  { key: "tier", label: "ระดับ", icon: "ri-medal-line" },
+  { key: "trend", label: "แนวโน้ม", icon: "ri-line-chart" },
+] as const;
+
 function monthShortLabel(month: string): string {
   const parts = month.split("-");
   const year = Number(parts[0]);
@@ -76,6 +83,9 @@ export default function StudentAnalyticsPage() {
   const [data, setData] = useState<StudentAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [chartTab, setChartTab] = useState<"age" | "gender" | "tier" | "trend">(
+    "age"
+  );
   const requestRef = useRef(0);
 
   const loadAnalytics = useCallback(async () => {
@@ -348,9 +358,41 @@ export default function StudentAnalyticsPage() {
           </div>
 
           <div
-            id="music-school-student-analytics-charts-grid"
-            className="music-school-student-analytics__charts-grid grid grid-cols-1 gap-3 sm:grid-cols-2"
+            id="music-school-student-analytics-chart-tabs"
+            className="music-school-student-analytics__chart-tabs inline-flex flex-wrap items-center gap-1 rounded-xl border border-[#1e2028] bg-[#111217] p-1"
           >
+            {CHART_TABS.map((tab) => {
+              const active = chartTab === tab.key;
+              return (
+                <button
+                  key={tab.key}
+                  id={`music-school-student-analytics-chart-tab-${tab.key}`}
+                  className={`music-school-student-analytics__chart-tab-${tab.key} inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-normal transition lg:text-sm ${
+                    active
+                      ? "bg-[#1b84ff] text-white"
+                      : "text-[#9a9cae] hover:text-[#f5f5f5]"
+                  }`}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setChartTab(tab.key)}
+                >
+                  <i
+                    id={`music-school-student-analytics-chart-tab-icon-${tab.key}`}
+                    className={`music-school-student-analytics__chart-tab-icon-${tab.key} text-base ${tab.icon}`}
+                    aria-hidden="true"
+                  />
+                  <span
+                    id={`music-school-student-analytics-chart-tab-label-${tab.key}`}
+                    className={`music-school-student-analytics__chart-tab-label-${tab.key}`}
+                  >
+                    {tab.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          {chartTab === "age" ? (
             <Card
               id="music-school-student-analytics-card-ages"
               className="music-school-student-analytics__card-ages bg-[#111217] p-4 lg:p-5"
@@ -369,7 +411,7 @@ export default function StudentAnalyticsPage() {
               </p>
               <ChartContainer
                 id="music-school-student-analytics-ages-chart"
-                className="music-school-student-analytics__ages-chart aspect-auto h-[260px] w-full"
+                className="music-school-student-analytics__ages-chart aspect-auto h-[340px] w-full"
                 config={ageConfig}
               >
                 <BarChart
@@ -419,7 +461,9 @@ export default function StudentAnalyticsPage() {
                 {`นับเฉพาะที่มีข้อมูลวันเกิด (${bucketTotal}/${data.total})`}
               </p>
             </Card>
+          ) : null}
 
+          {chartTab === "gender" ? (
             <Card
               id="music-school-student-analytics-card-genders"
               className="music-school-student-analytics__card-genders bg-[#111217] p-4 lg:p-5"
@@ -438,7 +482,7 @@ export default function StudentAnalyticsPage() {
               </p>
               <ChartContainer
                 id="music-school-student-analytics-genders-chart"
-                className="music-school-student-analytics__genders-chart aspect-auto h-[260px] w-full"
+                className="music-school-student-analytics__genders-chart aspect-auto h-[340px] w-full"
                 config={genderConfig}
               >
                 <PieChart
@@ -483,7 +527,9 @@ export default function StudentAnalyticsPage() {
                 </PieChart>
               </ChartContainer>
             </Card>
+          ) : null}
 
+          {chartTab === "tier" ? (
             <Card
               id="music-school-student-analytics-card-tiers"
               className="music-school-student-analytics__card-tiers bg-[#111217] p-4 lg:p-5"
@@ -502,7 +548,7 @@ export default function StudentAnalyticsPage() {
               </p>
               <ChartContainer
                 id="music-school-student-analytics-tiers-chart"
-                className="music-school-student-analytics__tiers-chart aspect-auto h-[260px] w-full"
+                className="music-school-student-analytics__tiers-chart aspect-auto h-[340px] w-full"
                 config={tierConfig}
               >
                 <BarChart
@@ -549,10 +595,12 @@ export default function StudentAnalyticsPage() {
                 </BarChart>
               </ChartContainer>
             </Card>
+          ) : null}
 
+          {chartTab === "trend" ? (
             <Card
               id="music-school-student-analytics-card-trend"
-              className="music-school-student-analytics__card-trend bg-[#111217] p-4 lg:p-5 sm:col-span-2"
+              className="music-school-student-analytics__card-trend bg-[#111217] p-4 lg:p-5"
             >
               <h2
                 id="music-school-student-analytics-card-trend-title"
@@ -568,7 +616,7 @@ export default function StudentAnalyticsPage() {
               </p>
               <ChartContainer
                 id="music-school-student-analytics-trend-chart"
-                className="music-school-student-analytics__trend-chart aspect-auto h-[260px] w-full"
+                className="music-school-student-analytics__trend-chart aspect-auto h-[340px] w-full"
                 config={trendConfig}
               >
                 <AreaChart
@@ -645,7 +693,7 @@ export default function StudentAnalyticsPage() {
                 </AreaChart>
               </ChartContainer>
             </Card>
-          </div>
+          ) : null}
         </>
       ) : null}
     </div>

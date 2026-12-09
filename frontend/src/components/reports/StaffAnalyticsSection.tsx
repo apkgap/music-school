@@ -35,6 +35,12 @@ const PIE_COLORS = [
   "var(--color-chart-4)",
 ];
 
+const CHART_TABS = [
+  { key: "age", icon: "ri-bar-chart-2-line", label: "ช่วงอายุ" },
+  { key: "type", icon: "ri-pie-chart-2-line", label: "ประเภทจ้าง" },
+  { key: "position", icon: "ri-building-line", label: "ตำแหน่ง" },
+] as const;
+
 const personLabel = (value: number | string): string =>
   `${Number(value).toLocaleString("th-TH")} คน`;
 
@@ -77,6 +83,7 @@ export default function StaffAnalyticsSection() {
   const [loading, setLoading] = useState(true);
   const [hidden, setHidden] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [chartTab, setChartTab] = useState<"age" | "type" | "position">("age");
 
   useEffect(() => {
     let active = true;
@@ -240,9 +247,41 @@ export default function StaffAnalyticsSection() {
       </div>
 
       <div
-        id="music-school-reports-staff-grid"
-        className="music-school-reports-staff__grid grid gap-4 sm:grid-cols-2"
+        id="music-school-reports-staff-chart-tabs"
+        className="music-school-reports-staff__chart-tabs inline-flex flex-wrap items-center gap-1 rounded-xl border border-[#1e2028] bg-[#111217] p-1"
       >
+        {CHART_TABS.map((tab) => {
+          const active = chartTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              id={`music-school-reports-staff-chart-tab-${tab.key}`}
+              className={`music-school-reports-staff__chart-tab inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-normal transition lg:text-sm ${
+                active
+                  ? "bg-[#1b84ff] text-white"
+                  : "text-[#9a9cae] hover:text-[#f5f5f5]"
+              }`}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setChartTab(tab.key)}
+            >
+              <i
+                id={`music-school-reports-staff-chart-tab-icon-${tab.key}`}
+                className={`music-school-reports-staff__chart-tab-icon ${tab.icon} shrink-0`}
+                aria-hidden="true"
+              />
+              <span
+                id={`music-school-reports-staff-chart-tab-label-${tab.key}`}
+                className="music-school-reports-staff__chart-tab-label"
+              >
+                {tab.label}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {chartTab === "age" && (
         <Card
           id="music-school-reports-staff-age-card"
           className="music-school-reports-staff__age-card p-5"
@@ -275,7 +314,7 @@ export default function StaffAnalyticsSection() {
             <ChartContainer
               id="music-school-reports-staff-age-chart"
               config={ageConfig}
-              className="music-school-reports-staff__age-chart mt-4 aspect-auto h-[240px] w-full"
+              className="music-school-reports-staff__age-chart mt-4 aspect-auto h-[340px] w-full"
             >
               <BarChart
                 id="music-school-reports-staff-age-barchart"
@@ -318,7 +357,9 @@ export default function StaffAnalyticsSection() {
             </ChartContainer>
           )}
         </Card>
+      )}
 
+      {chartTab === "type" && (
         <Card
           id="music-school-reports-staff-type-card"
           className="music-school-reports-staff__type-card p-5"
@@ -351,7 +392,7 @@ export default function StaffAnalyticsSection() {
             <ChartContainer
               id="music-school-reports-staff-type-chart"
               config={typeConfig}
-              className="music-school-reports-staff__type-chart mt-4 aspect-auto h-[240px] w-full"
+              className="music-school-reports-staff__type-chart mt-4 aspect-auto h-[340px] w-full"
             >
               <PieChart
                 id="music-school-reports-staff-type-piechart"
@@ -390,10 +431,12 @@ export default function StaffAnalyticsSection() {
             </ChartContainer>
           )}
         </Card>
+      )}
 
+      {chartTab === "position" && (
         <Card
           id="music-school-reports-staff-position-card"
-          className="music-school-reports-staff__position-card p-5 sm:col-span-2"
+          className="music-school-reports-staff__position-card p-5"
         >
           <div
             id="music-school-reports-staff-position-heading"
@@ -423,7 +466,7 @@ export default function StaffAnalyticsSection() {
             <ChartContainer
               id="music-school-reports-staff-position-chart"
               config={positionConfig}
-              className="music-school-reports-staff__position-chart mt-4 aspect-auto h-[280px] w-full"
+              className="music-school-reports-staff__position-chart mt-4 aspect-auto h-[340px] w-full"
             >
               <ComposedChart
                 id="music-school-reports-staff-position-composed"
@@ -491,7 +534,7 @@ export default function StaffAnalyticsSection() {
             </ChartContainer>
           )}
         </Card>
-      </div>
+      )}
     </section>
   );
 }

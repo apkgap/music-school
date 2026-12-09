@@ -54,6 +54,33 @@ const PERIOD_OPTIONS: { months: 6 | 12; label: string }[] = [
   { months: 12, label: "12 เดือน" },
 ];
 
+const CHART_TABS: {
+  key: "monthly" | "method" | "course" | "teacher";
+  label: string;
+  icon: string;
+}[] = [
+  {
+    key: "monthly",
+    label: "รายเดือน",
+    icon: "ri-exchange-line",
+  },
+  {
+    key: "method",
+    label: "ช่องทางชำระเงิน",
+    icon: "ri-pie-chart-2-line",
+  },
+  {
+    key: "course",
+    label: "ตามคอร์ส",
+    icon: "ri-bar-chart-horizontal-line",
+  },
+  {
+    key: "teacher",
+    label: "ค่าตอบแทนครู",
+    icon: "ri-user-star-line",
+  },
+];
+
 const baht = (value: number | string): string =>
   `฿${Number(value).toLocaleString("th-TH")}`;
 
@@ -114,6 +141,8 @@ interface KpiCard {
 
 export default function FinanceAnalyticsSection() {
   const [months, setMonths] = useState<6 | 12>(6);
+  const [chartTab, setChartTab] =
+    useState<"monthly" | "method" | "course" | "teacher">("monthly");
   const [data, setData] = useState<FinanceAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -328,113 +357,145 @@ export default function FinanceAnalyticsSection() {
         ))}
       </div>
 
-      <Card
-        id="music-school-reports-finance-monthly-card"
-        className="music-school-reports-finance__monthly-card p-5"
-      >
-        <div
-          id="music-school-reports-finance-monthly-heading"
-          className="music-school-reports-finance__monthly-heading"
-        >
-          <h3
-            id="music-school-reports-finance-monthly-title"
-            className="music-school-reports-finance__monthly-title text-base font-normal text-[#f5f5f5]"
-          >
-            รายได้ vs รายจ่าย vs กำไร (รายเดือน)
-          </h3>
-          <p
-            id="music-school-reports-finance-monthly-desc"
-            className="music-school-reports-finance__monthly-desc mt-0.5 text-xs text-[#9a9cae] lg:text-sm"
-          >
-            แท่งรายได้เทียบค่าใช้จ่ายที่วางซ้อนกัน (ค่าตอบแทนครู + เงินเดือนพนักงาน) พร้อมเส้นกำไรสุทธิรายเดือน
-          </p>
-        </div>
-        {monthlyData.length === 0 ? (
-          <p
-            id="music-school-reports-finance-monthly-empty"
-            className="music-school-reports-finance__monthly-empty mt-6 rounded-lg bg-[#16181f] px-4 py-8 text-center text-xs text-[#6b6e7f] lg:text-sm"
-          >
-            ยังไม่มีข้อมูลผลประกอบการในช่วงเวลานี้
-          </p>
-        ) : (
-          <ChartContainer
-            id="music-school-reports-finance-monthly-chart"
-            config={monthlyConfig}
-            className="music-school-reports-finance__monthly-chart mt-4 aspect-auto h-[300px] w-full"
-          >
-            <ComposedChart
-              id="music-school-reports-finance-monthly-composed"
-              className="music-school-reports-finance__monthly-composed"
-              data={monthlyData}
-              margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
-            >
-              <CartesianGrid
-                id="music-school-reports-finance-monthly-grid"
-                className="music-school-reports-finance__monthly-grid"
-                vertical={false}
-              />
-              <XAxis
-                id="music-school-reports-finance-monthly-x"
-                className="music-school-reports-finance__monthly-x"
-                dataKey="label"
-                tickLine={false}
-                axisLine={false}
-                tick={{ fill: "#6b6e7f", fontSize: 11 }}
-              />
-              <YAxis
-                id="music-school-reports-finance-monthly-y"
-                className="music-school-reports-finance__monthly-y"
-                width={56}
-                tickLine={false}
-                axisLine={false}
-                tick={{ fill: "#6b6e7f", fontSize: 11 }}
-                tickFormatter={compactBahtTick}
-              />
-              <ChartTooltip content={<ChartTooltipContent />} />
-              <ChartLegend content={<ChartLegendContent />} />
-              <Bar
-                id="music-school-reports-finance-monthly-revenue"
-                className="music-school-reports-finance__monthly-revenue"
-                dataKey="revenue"
-                fill="var(--color-chart-1)"
-                radius={[4, 4, 0, 0]}
-                maxBarSize={28}
-              />
-              <Bar
-                id="music-school-reports-finance-monthly-teacher-cost"
-                className="music-school-reports-finance__monthly-teacher-cost"
-                dataKey="teacher_cost"
-                stackId="cost"
-                fill="var(--color-chart-4)"
-                maxBarSize={28}
-              />
-              <Bar
-                id="music-school-reports-finance-monthly-staff-cost"
-                className="music-school-reports-finance__monthly-staff-cost"
-                dataKey="staff_cost"
-                stackId="cost"
-                fill="var(--color-chart-5)"
-                radius={[4, 4, 0, 0]}
-                maxBarSize={28}
-              />
-              <Line
-                id="music-school-reports-finance-monthly-net"
-                className="music-school-reports-finance__monthly-net"
-                type="monotone"
-                dataKey="net"
-                stroke="var(--color-chart-2)"
-                strokeWidth={2}
-                dot={{ r: 3 }}
-              />
-            </ComposedChart>
-          </ChartContainer>
-        )}
-      </Card>
-
       <div
-        id="music-school-reports-finance-secondary-grid"
-        className="music-school-reports-finance__secondary-grid grid gap-4 sm:grid-cols-2"
+        id="music-school-reports-finance-chart-tabs"
+        className="music-school-reports-finance__chart-tabs flex flex-wrap gap-1 rounded-xl border border-[#1e2028] bg-[#111217] p-1"
       >
+        {CHART_TABS.map((tab) => {
+          const active = chartTab === tab.key;
+          return (
+            <button
+              key={tab.key}
+              id={`music-school-reports-finance-chart-tab-${tab.key}`}
+              className={`music-school-reports-finance__chart-tab-btn inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-normal transition lg:text-sm ${
+                active
+                  ? "bg-[#1b84ff] text-white"
+                  : "text-[#9a9cae] hover:text-[#f5f5f5]"
+              }`}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setChartTab(tab.key)}
+            >
+              <i
+                id={`music-school-reports-finance-chart-tab-icon-${tab.key}`}
+                className={`music-school-reports-finance__chart-tab-icon ${tab.icon}`}
+                aria-hidden="true"
+              />
+              <span
+                id={`music-school-reports-finance-chart-tab-label-${tab.key}`}
+                className="music-school-reports-finance__chart-tab-label"
+              >
+                {tab.label}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {chartTab === "monthly" ? (
+        <Card
+          id="music-school-reports-finance-monthly-card"
+          className="music-school-reports-finance__monthly-card p-5"
+        >
+          <div
+            id="music-school-reports-finance-monthly-heading"
+            className="music-school-reports-finance__monthly-heading"
+          >
+            <h3
+              id="music-school-reports-finance-monthly-title"
+              className="music-school-reports-finance__monthly-title text-base font-normal text-[#f5f5f5]"
+            >
+              รายได้ vs รายจ่าย vs กำไร (รายเดือน)
+            </h3>
+            <p
+              id="music-school-reports-finance-monthly-desc"
+              className="music-school-reports-finance__monthly-desc mt-0.5 text-xs text-[#9a9cae] lg:text-sm"
+            >
+              แท่งรายได้เทียบค่าใช้จ่ายที่วางซ้อนกัน (ค่าตอบแทนครู + เงินเดือนพนักงาน) พร้อมเส้นกำไรสุทธิรายเดือน
+            </p>
+          </div>
+          {monthlyData.length === 0 ? (
+            <p
+              id="music-school-reports-finance-monthly-empty"
+              className="music-school-reports-finance__monthly-empty mt-6 rounded-lg bg-[#16181f] px-4 py-8 text-center text-xs text-[#6b6e7f] lg:text-sm"
+            >
+              ยังไม่มีข้อมูลผลประกอบการในช่วงเวลานี้
+            </p>
+          ) : (
+            <ChartContainer
+              id="music-school-reports-finance-monthly-chart"
+              config={monthlyConfig}
+              className="music-school-reports-finance__monthly-chart mt-4 aspect-auto h-[340px] w-full"
+            >
+              <ComposedChart
+                id="music-school-reports-finance-monthly-composed"
+                className="music-school-reports-finance__monthly-composed"
+                data={monthlyData}
+                margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
+              >
+                <CartesianGrid
+                  id="music-school-reports-finance-monthly-grid"
+                  className="music-school-reports-finance__monthly-grid"
+                  vertical={false}
+                />
+                <XAxis
+                  id="music-school-reports-finance-monthly-x"
+                  className="music-school-reports-finance__monthly-x"
+                  dataKey="label"
+                  tickLine={false}
+                  axisLine={false}
+                  tick={{ fill: "#6b6e7f", fontSize: 11 }}
+                />
+                <YAxis
+                  id="music-school-reports-finance-monthly-y"
+                  className="music-school-reports-finance__monthly-y"
+                  width={56}
+                  tickLine={false}
+                  axisLine={false}
+                  tick={{ fill: "#6b6e7f", fontSize: 11 }}
+                  tickFormatter={compactBahtTick}
+                />
+                <ChartTooltip content={<ChartTooltipContent />} />
+                <ChartLegend content={<ChartLegendContent />} />
+                <Bar
+                  id="music-school-reports-finance-monthly-revenue"
+                  className="music-school-reports-finance__monthly-revenue"
+                  dataKey="revenue"
+                  fill="var(--color-chart-1)"
+                  radius={[4, 4, 0, 0]}
+                  maxBarSize={28}
+                />
+                <Bar
+                  id="music-school-reports-finance-monthly-teacher-cost"
+                  className="music-school-reports-finance__monthly-teacher-cost"
+                  dataKey="teacher_cost"
+                  stackId="cost"
+                  fill="var(--color-chart-4)"
+                  maxBarSize={28}
+                />
+                <Bar
+                  id="music-school-reports-finance-monthly-staff-cost"
+                  className="music-school-reports-finance__monthly-staff-cost"
+                  dataKey="staff_cost"
+                  stackId="cost"
+                  fill="var(--color-chart-5)"
+                  radius={[4, 4, 0, 0]}
+                  maxBarSize={28}
+                />
+                <Line
+                  id="music-school-reports-finance-monthly-net"
+                  className="music-school-reports-finance__monthly-net"
+                  type="monotone"
+                  dataKey="net"
+                  stroke="var(--color-chart-2)"
+                  strokeWidth={2}
+                  dot={{ r: 3 }}
+                />
+              </ComposedChart>
+            </ChartContainer>
+          )}
+        </Card>
+      ) : chartTab === "method" ? (
         <Card
           id="music-school-reports-finance-method-card"
           className="music-school-reports-finance__method-card p-5"
@@ -467,7 +528,7 @@ export default function FinanceAnalyticsSection() {
             <ChartContainer
               id="music-school-reports-finance-method-chart"
               config={methodConfig}
-              className="music-school-reports-finance__method-chart mt-4 aspect-auto h-[260px] w-full"
+              className="music-school-reports-finance__method-chart mt-4 aspect-auto h-[340px] w-full"
             >
               <PieChart
                 id="music-school-reports-finance-method-piechart"
@@ -506,7 +567,7 @@ export default function FinanceAnalyticsSection() {
             </ChartContainer>
           )}
         </Card>
-
+      ) : chartTab === "course" ? (
         <Card
           id="music-school-reports-finance-course-card"
           className="music-school-reports-finance__course-card p-5"
@@ -539,7 +600,7 @@ export default function FinanceAnalyticsSection() {
             <ChartContainer
               id="music-school-reports-finance-course-chart"
               config={courseConfig}
-              className="music-school-reports-finance__course-chart mt-4 aspect-auto h-[260px] w-full"
+              className="music-school-reports-finance__course-chart mt-4 aspect-auto h-[340px] w-full"
             >
               <BarChart
                 id="music-school-reports-finance-course-barchart"
@@ -585,10 +646,10 @@ export default function FinanceAnalyticsSection() {
             </ChartContainer>
           )}
         </Card>
-
+      ) : (
         <Card
           id="music-school-reports-finance-teacher-card"
-          className="music-school-reports-finance__teacher-card p-5 sm:col-span-2"
+          className="music-school-reports-finance__teacher-card p-5"
         >
           <div
             id="music-school-reports-finance-teacher-heading"
@@ -618,7 +679,7 @@ export default function FinanceAnalyticsSection() {
             <ChartContainer
               id="music-school-reports-finance-teacher-chart"
               config={teacherConfig}
-              className="music-school-reports-finance__teacher-chart mt-4 aspect-auto h-[300px] w-full"
+              className="music-school-reports-finance__teacher-chart mt-4 aspect-auto h-[340px] w-full"
             >
               <BarChart
                 id="music-school-reports-finance-teacher-barchart"
@@ -683,7 +744,7 @@ export default function FinanceAnalyticsSection() {
             </ChartContainer>
           )}
         </Card>
-      </div>
+      )}
     </section>
   );
 }
