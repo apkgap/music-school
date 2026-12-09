@@ -55,10 +55,10 @@ const VIEW_OPTIONS: { key: "day" | "month" | "year"; label: string }[] = [
 const EMPTY_CELL_CLASS = "bg-[#15171e] border border-[#23252f]";
 
 const HEAT_CELL_CLASSES = [
-  "bg-[#123a66]",
-  "bg-[#175fa8]",
-  "bg-[#1b84ff]",
-  "bg-[#5eb2ff]",
+  "bg-[#0e4a2b]",
+  "bg-[#16a34a]",
+  "bg-[#4ade80]",
+  "bg-[#d9f9e7]",
 ];
 
 const LEVEL_BG = [EMPTY_CELL_CLASS, ...HEAT_CELL_CLASSES];
@@ -300,7 +300,7 @@ export default function EnrollmentHeatmap({
       >
         <div
           id="music-school-dash-enroll-tooltip-card"
-          className="music-school-dash-enroll__tooltip-card relative min-w-[200px] rounded-xl border border-[#1e2028] border-l-2 border-l-[#1b84ff] bg-[#0f1116] px-3 py-2 shadow-2xl ring-1 ring-black/40"
+          className="music-school-dash-enroll__tooltip-card relative min-w-[200px] rounded-xl border border-[#1e2028] border-l-2 border-l-[#16a34a] bg-[#0f1116] px-3 py-2 shadow-2xl ring-1 ring-black/40"
         >
           <p
             id="music-school-dash-enroll-tooltip-title"
@@ -314,7 +314,7 @@ export default function EnrollmentHeatmap({
           >
             <span
               id="music-school-dash-enroll-tooltip-enroll-dot"
-              className="music-school-dash-enroll__tooltip-dot h-1.5 w-1.5 shrink-0 rounded-full bg-[#1b84ff]"
+              className="music-school-dash-enroll__tooltip-dot h-1.5 w-1.5 shrink-0 rounded-full bg-[#4ade80]"
             />
             <span
               id="music-school-dash-enroll-tooltip-enroll-label"
@@ -335,7 +335,7 @@ export default function EnrollmentHeatmap({
           >
             <span
               id="music-school-dash-enroll-tooltip-checkin-dot"
-              className="music-school-dash-enroll__tooltip-dot h-1.5 w-1.5 shrink-0 rounded-full bg-[#5eb2ff]"
+              className="music-school-dash-enroll__tooltip-dot h-1.5 w-1.5 shrink-0 rounded-full bg-[#d9f9e7]"
             />
             <span
               id="music-school-dash-enroll-tooltip-checkin-label"
@@ -625,7 +625,7 @@ export default function EnrollmentHeatmap({
                           id={`music-school-dash-enroll-day-cell-${index}`}
                           className={`music-school-dash-enroll__day-cell relative h-[13px] w-[13px] rounded-[4px] transition-all duration-150 ${
                             level >= 0
-                              ? `${LEVEL_BG[level]} hover:z-10 hover:scale-[1.35] hover:shadow-[0_0_12px_rgba(27,132,255,0.55)] hover:ring-2 hover:ring-white/80`
+                              ? `${LEVEL_BG[level]} hover:z-10 hover:scale-[1.35] hover:shadow-[0_0_12px_rgba(74,222,128,0.45)] hover:ring-2 hover:ring-white/80`
                               : "pointer-events-none opacity-0"
                           }`}
                           aria-label={label}
@@ -828,7 +828,7 @@ export default function EnrollmentHeatmap({
                       >
                         <div
                           id={`music-school-dash-enroll-year-enroll-bar-${item.year}`}
-                          className="music-school-dash-enroll__year-enroll-bar h-full rounded-full bg-[#1b84ff] transition-all duration-300"
+                          className="music-school-dash-enroll__year-enroll-bar h-full rounded-full bg-[#4ade80] transition-all duration-300"
                           style={{ width: `${Math.max(enrollPct, 2)}%` }}
                         />
                       </div>
@@ -855,7 +855,7 @@ export default function EnrollmentHeatmap({
                       >
                         <div
                           id={`music-school-dash-enroll-year-revenue-bar-${item.year}`}
-                          className="music-school-dash-enroll__year-revenue-bar h-full rounded-full bg-[#5eb2ff] transition-all duration-300"
+                          className="music-school-dash-enroll__year-revenue-bar h-full rounded-full bg-[#d9f9e7] transition-all duration-300"
                           style={{ width: `${Math.max(revenuePct, 2)}%` }}
                         />
                       </div>
