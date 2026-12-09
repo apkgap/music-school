@@ -19,7 +19,7 @@
   - รอบจ่ายสถานะ draft→approved→paid, สร้างซ้ำ/แก้รายการเฉพาะ draft, paid ห้ามลบ (ทำรอบแก้)
 - [x] **ภาษีหัก ณ ที่จ่ายครู (ค่าตอบแทน 40(2))** — คอลัมน์ `tax_rate/tax_amount/net_amount` ใน `teacher_payouts` (migration 017, ค่าเริ่มต้น 3% แก้ต่อรายการได้, สืบทอดอัตราจากรอบก่อน) + `GET /api/teacher-payouts/wht` สรุป ภ.ง.ด.3 รายเดือน + คอลัมน์หัก/สุทธิและปุ่ม CSV ใน UI
 - [x] **Analytics API + shadcn chart** — `GET /api/analytics/students|finance` (staff) + `/api/analytics/staff` (admin) ใน `internal/{model,repository,service,handler}/analytics.go` + `ui/chart.tsx` (ChartContainer/Tooltip/Legend บน recharts v3 ธีมเข้ม palette 7 สี)
-  - `/reports` เพิ่ม section "ผลประกอบการ": KPI รายได้/ต้นทุน/กำไร, ComposedChart รายเดือน (bars รายได้+ต้นทุนซ้อน + เส้นกำไร), donut ช่องทาง, bar คอร์ส, bar ครู net+tax — พร้อมสลับ 6M/12M + การ์ดประชาศาสตร์พนักงาน (อายุเฉลี่ย/ช่วงอายุ/ประเภทจ้าง/ตำแหน่งเทียบเงินเดือน) เฉพาะ admin
+  - หน้า `/performance` (เมนู ผลประกอบการ, admin+teacher): KPI รายได้/ต้นทุน/กำไร, ComposedChart รายเดือน (bars รายได้+ต้นทุนซ้อน + เส้นกำไร), donut ช่องทาง, bar คอร์ส, bar ครู net+tax — สลับ 6M/12M + หน้า `/payroll/staff-analytics` (submenu เงินเดือนพนักงาน, admin): อายุเฉลี่ย/ช่วงอายุ/ประเภทจ้าง/ตำแหน่งเทียบเงินเดือน — /reports คงเป็นตาราง/กราฟสรุปเดิม + การ์ดลิงก์ไป 2 หน้านี้
   - `/students/analytics` (submenu นักเรียน): อายุเฉลี่ย/มัธยฐาน, histogram ช่วงอายุ, donut เพศ, bar tier, area นักเรียนเข้าใหม่ 12 เดือน
   - seed `018_seed_student_demographics.sql`: student_profiles 15 คน (เกิด/เพศ/tier) + กระจายวันสมัครเป็นกราฟเติบโต
 - [ ] **Refresh token / session rotation** — ยังใช้ signed token อายุยาว (30 วันเมื่อ remember)

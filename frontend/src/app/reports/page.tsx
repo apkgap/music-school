@@ -1,10 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import PageSkeleton from "@/components/PageSkeleton";
 import PercentBar from "@/components/PercentBar";
-import FinanceAnalyticsSection from "@/components/reports/FinanceAnalyticsSection";
-import StaffAnalyticsSection from "@/components/reports/StaffAnalyticsSection";
 import { useCurrentUser } from "@/hooks/useCurrentUser";
 import DatePicker from "@/components/ui/DatePicker";
 import { Button } from "@/components/ui/button";
@@ -812,19 +811,98 @@ export default function ReportsPage() {
       </Card>
 
       <div
-        id="music-school-reports-finance-anchor"
-        className="music-school-reports__finance-anchor"
+        id="music-school-reports-analytics-links"
+        className="music-school-reports__analytics-links grid gap-3 sm:grid-cols-2"
       >
-        <FinanceAnalyticsSection />
-      </div>
-      {user?.role === "admin" && (
-        <div
-          id="music-school-reports-staff-anchor"
-          className="music-school-reports__staff-anchor"
+        <Link
+          id="music-school-reports-performance-link"
+          href="/performance"
+          className="music-school-reports__performance-link flex items-center justify-between gap-3 rounded-xl border border-[#1e2028] bg-[#111217] p-4 transition hover:border-[#1b84ff]/50"
         >
-          <StaffAnalyticsSection />
-        </div>
-      )}
+          <div
+            id="music-school-reports-performance-info"
+            className="music-school-reports__performance-info flex items-center gap-3"
+          >
+            <span
+              id="music-school-reports-performance-icon"
+              className="music-school-reports__performance-icon inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#1b84ff]/15 text-[#1b84ff]"
+            >
+              <i
+                id="music-school-reports-performance-glyph"
+                className="music-school-reports__performance-glyph ri-fund-line text-lg"
+                aria-hidden="true"
+              />
+            </span>
+            <div
+              id="music-school-reports-performance-text"
+              className="music-school-reports__performance-text"
+            >
+              <p
+                id="music-school-reports-performance-title"
+                className="music-school-reports__performance-title text-sm font-normal text-[#f5f5f5]"
+              >
+                ผลประกอบการ
+              </p>
+              <p
+                id="music-school-reports-performance-desc"
+                className="music-school-reports__performance-desc mt-0.5 text-xs text-[#6b6e7f] lg:text-sm"
+              >
+                รายได้เทียบต้นทุน กำไรสุทธิ สัดส่วนรายรับ และค่าตอบแทนครู
+              </p>
+            </div>
+          </div>
+          <i
+            id="music-school-reports-performance-arrow"
+            className="music-school-reports__performance-arrow ri-arrow-right-s-line text-lg text-[#6b6e7f]"
+            aria-hidden="true"
+          />
+        </Link>
+        {user?.role === "admin" && (
+          <Link
+            id="music-school-reports-staff-link"
+            href="/payroll/staff-analytics"
+            className="music-school-reports__staff-link flex items-center justify-between gap-3 rounded-xl border border-[#1e2028] bg-[#111217] p-4 transition hover:border-[#1b84ff]/50"
+          >
+            <div
+              id="music-school-reports-staff-info"
+              className="music-school-reports__staff-info flex items-center gap-3"
+            >
+              <span
+                id="music-school-reports-staff-icon"
+                className="music-school-reports__staff-icon inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#17c653]/15 text-[#17c653]"
+              >
+                <i
+                  id="music-school-reports-staff-glyph"
+                  className="music-school-reports__staff-glyph ri-user-chart-line text-lg"
+                  aria-hidden="true"
+                />
+              </span>
+              <div
+                id="music-school-reports-staff-text"
+                className="music-school-reports__staff-text"
+              >
+                <p
+                  id="music-school-reports-staff-title"
+                  className="music-school-reports__staff-title text-sm font-normal text-[#f5f5f5]"
+                >
+                  วิเคราะห์พนักงาน
+                </p>
+                <p
+                  id="music-school-reports-staff-desc"
+                  className="music-school-reports__staff-desc mt-0.5 text-xs text-[#6b6e7f] lg:text-sm"
+                >
+                  อายุเฉลี่ย การกระจายช่วงอายุ ประเภทจ้าง และตำแหน่งเทียบเงินเดือน
+                </p>
+              </div>
+            </div>
+            <i
+              id="music-school-reports-staff-arrow"
+              className="music-school-reports__staff-arrow ri-arrow-right-s-line text-lg text-[#6b6e7f]"
+              aria-hidden="true"
+            />
+          </Link>
+        )}
+      </div>
     </div>
   );
 }
