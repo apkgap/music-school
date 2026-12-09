@@ -122,16 +122,24 @@ export default function PositionsSection() {
 
   const handleToggleActive = async (position: Position) => {
     if (togglingId) return;
+    const next = !position.is_active;
     setTogglingId(position.id);
     setError(null);
+    setPositions((prev) =>
+      prev.map((p) => (p.id === position.id ? { ...p, is_active: next } : p))
+    );
     try {
       await updatePosition(position.id, {
         name: position.name,
         description: position.description || undefined,
-        is_active: !position.is_active,
+        is_active: next,
       });
-      await loadPositions();
     } catch (err) {
+      setPositions((prev) =>
+        prev.map((p) =>
+          p.id === position.id ? { ...p, is_active: position.is_active } : p
+        )
+      );
       const status = err instanceof ApiRequestError ? err.status : undefined;
       setError(
         status === 409
@@ -341,15 +349,11 @@ export default function PositionsSection() {
                       />
                       <span
                         id={`music-school-payroll-position-status-text-${position.id}`}
-                        className={`music-school-payroll-position__status-text text-xs lg:text-sm ${
+                        className={`music-school-payroll-position__status-text min-w-[4.5rem] text-xs lg:text-sm ${
                           position.is_active ? "text-[#17c653]" : "text-[#6b6e7f]"
                         }`}
                       >
-                        {togglingId === position.id
-                          ? "กำลังเปลี่ยน..."
-                          : position.is_active
-                            ? "ใช้งาน"
-                            : "ปิดใช้งาน"}
+                        {position.is_active ? "ใช้งาน" : "ปิดใช้งาน"}
                       </span>
                     </div>
                   </TableCell>
