@@ -41,6 +41,9 @@ func (s *DashboardService) EnrollmentHeatmap(ctx context.Context, yearRaw, instr
 		return model.EnrollmentHeatmap{}, err
 	}
 	instrument = strings.TrimSpace(instrument)
+	if strings.EqualFold(instrument, "all") {
+		instrument = ""
+	}
 
 	days, err := s.repo.EnrollmentHeatDays(ctx, year, instrument)
 	if err != nil {
