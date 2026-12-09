@@ -144,7 +144,9 @@ interface TipState {
   checkins: number;
   topCourse: string | null;
   x: number;
-  y: number;
+  top: number;
+  bottom: number;
+  flip: boolean;
 }
 
 interface TipPayload {
@@ -289,15 +291,14 @@ export default function EnrollmentHeatmap({
   const cellHoverClass = metric === "revenue" ? CELL_HOVER_GOLD : CELL_HOVER_GREEN;
 
   const showTip = useCallback((payload: TipPayload, element: HTMLElement) => {
-    const wrap = tipWrapRef.current;
-    if (!wrap) return;
-    const wrapRect = wrap.getBoundingClientRect();
     const rect = element.getBoundingClientRect();
+    const half = 130;
+    const viewportWidth =
+      typeof window === "undefined" ? 1200 : window.innerWidth;
     const x = Math.min(
-      Math.max(rect.left - wrapRect.left + rect.width / 2, 110),
-      Math.max(wrapRect.width - 110, 110)
+      Math.max(rect.left + rect.width / 2, half),
+      Math.max(viewportWidth - half, half)
     );
-    const y = rect.top - wrapRect.top;
     setTip({
       title: payload.title,
       enrollments: payload.enrollments,
@@ -305,7 +306,9 @@ export default function EnrollmentHeatmap({
       checkins: payload.checkins,
       topCourse: payload.top_course ?? null,
       x,
-      y,
+      top: rect.top,
+      bottom: rect.bottom,
+      flip: rect.top < 160,
     });
   }, []);
 
@@ -341,8 +344,14 @@ export default function EnrollmentHeatmap({
     tip && (view === "day" || view === "month") ? (
       <div
         id="music-school-dash-enroll-tooltip"
-        className="music-school-dash-enroll__tooltip pointer-events-none absolute z-20 w-max max-w-[260px] -translate-x-1/2 -translate-y-full"
-        style={{ left: tip.x, top: tip.y - 8 }}
+        className="music-school-dash-enroll__tooltip pointer-events-none fixed z-50 w-max max-w-[260px]"
+        style={{
+          left: tip.x,
+          top: tip.flip ? tip.bottom + 12 : tip.top - 12,
+          transform: tip.flip
+            ? "translate(-50%, 0)"
+            : "translate(-50%, -100%)",
+        }}
       >
         <div
           id="music-school-dash-enroll-tooltip-card"
@@ -440,7 +449,11 @@ export default function EnrollmentHeatmap({
           </div>
           <span
             id="music-school-dash-enroll-tooltip-arrow"
-            className="music-school-dash-enroll__tooltip-arrow absolute -bottom-1 left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 border-b border-r border-[#1e2028] bg-[#0f1116]"
+            className={`music-school-dash-enroll__tooltip-arrow absolute left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 bg-[#0f1116] ${
+              tip.flip
+                ? "-top-1 border-t border-l border-[#1e2028]"
+                : "-bottom-1 border-b border-r border-[#1e2028]"
+            }`}
           />
         </div>
       </div>
