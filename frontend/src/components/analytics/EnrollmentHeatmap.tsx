@@ -52,22 +52,22 @@ const VIEW_OPTIONS: { key: "day" | "month" | "year"; label: string }[] = [
   { key: "year", label: "รายปี" },
 ];
 
-const LEVEL_BG = [
-  "bg-[#16181f]",
-  "bg-[#1b84ff]/40",
-  "bg-[#1b84ff]/70",
+const EMPTY_CELL_CLASS = "bg-[#15171e] border border-[#23252f]";
+
+const HEAT_CELL_CLASSES = [
+  "bg-[#123a66]",
+  "bg-[#175fa8]",
   "bg-[#1b84ff]",
+  "bg-[#5eb2ff]",
 ];
 
-const LEGEND_BG = [
-  "bg-[#16181f]",
-  "bg-[#1b84ff]/40",
-  "bg-[#1b84ff]/55",
-  "bg-[#1b84ff]/70",
-  "bg-[#1b84ff]",
-];
+const LEVEL_BG = [EMPTY_CELL_CLASS, ...HEAT_CELL_CLASSES];
 
-const CELL_PITCH = 13;
+const LEGEND_BG = LEVEL_BG;
+
+const CELL_SIZE = 13;
+const CELL_GAP = 3;
+const CELL_PITCH = CELL_SIZE + CELL_GAP;
 
 const baht = (value: number): string => `฿${value.toLocaleString("th-TH")}`;
 
@@ -103,8 +103,9 @@ function thShortMonth(date: Date): string {
 }
 
 function dayLevel(total: number): number {
-  if (total >= 4) return 3;
-  if (total >= 2) return 2;
+  if (total >= 8) return 4;
+  if (total >= 5) return 3;
+  if (total >= 3) return 2;
   if (total >= 1) return 1;
   return 0;
 }
@@ -112,8 +113,9 @@ function dayLevel(total: number): number {
 function ratioLevel(total: number, max: number): number {
   if (total <= 0 || max <= 0) return 0;
   const ratio = total / max;
-  if (ratio >= 0.75) return 3;
-  if (ratio >= 0.45) return 2;
+  if (ratio >= 0.8) return 4;
+  if (ratio >= 0.55) return 3;
+  if (ratio >= 0.3) return 2;
   return 1;
 }
 
@@ -220,6 +222,26 @@ export default function EnrollmentHeatmap({
     return { enrollments, revenue };
   }, [data]);
 
+  const summary = useMemo(() => {
+    const days = data?.days ?? [];
+    let enrollments = 0;
+    let checkins = 0;
+    let peakTotal = 0;
+    let peakIndex = -1;
+    for (let index = 0; index < days.length; index += 1) {
+      const day = days[index];
+      enrollments += day.enrollments;
+      checkins += day.checkins;
+      const total = day.enrollments + day.checkins;
+      if (total > peakTotal) {
+        peakTotal = total;
+        peakIndex = index;
+      }
+    }
+    const peakDate = peakIndex >= 0 ? parseUTCDate(days[peakIndex].date) : null;
+    return { enrollments, checkins, peakTotal, peakDate };
+  }, [data]);
+
   const showTip = useCallback((payload: TipPayload, element: HTMLElement) => {
     const wrap = tipWrapRef.current;
     if (!wrap) return;
@@ -249,11 +271,11 @@ export default function EnrollmentHeatmap({
       >
         <div
           id="music-school-dash-enroll-loading-title"
-          className="music-school-dash-enroll__loading-title h-5 w-52 animate-pulse rounded-lg bg-[#16181f]"
+          className="music-school-dash-enroll__loading-title h-5 w-52 animate-pulse rounded-lg bg-[#15171e]"
         />
         <div
           id="music-school-dash-enroll-loading-grid"
-          className="music-school-dash-enroll__loading-grid h-44 animate-pulse rounded-xl bg-[#16181f]"
+          className="music-school-dash-enroll__loading-grid h-44 animate-pulse rounded-xl bg-[#15171e]"
         />
       </Card>
     );
@@ -273,43 +295,107 @@ export default function EnrollmentHeatmap({
     tip && (view === "day" || view === "month") ? (
       <div
         id="music-school-dash-enroll-tooltip"
-        className="music-school-dash-enroll__tooltip pointer-events-none absolute z-20 w-max max-w-[240px] -translate-x-1/2 -translate-y-full"
+        className="music-school-dash-enroll__tooltip pointer-events-none absolute z-20 w-max max-w-[260px] -translate-x-1/2 -translate-y-full"
         style={{ left: tip.x, top: tip.y - 8 }}
       >
         <div
           id="music-school-dash-enroll-tooltip-card"
-          className="music-school-dash-enroll__tooltip-card rounded-lg border border-[#1e2028] bg-[#111217] px-3 py-2 shadow-xl"
+          className="music-school-dash-enroll__tooltip-card relative min-w-[200px] rounded-xl border border-[#1e2028] border-l-2 border-l-[#1b84ff] bg-[#0f1116] px-3 py-2 shadow-2xl ring-1 ring-black/40"
         >
           <p
             id="music-school-dash-enroll-tooltip-title"
-            className="music-school-dash-enroll__tooltip-title text-xs font-normal text-[#f5f5f5]"
+            className="music-school-dash-enroll__tooltip-title text-xs text-[#f5f5f5]"
           >
             {tip.title}
           </p>
-          <p
+          <div
             id="music-school-dash-enroll-tooltip-enroll"
-            className="music-school-dash-enroll__tooltip-enroll mt-1 text-xs text-[#9a9cae]"
+            className="music-school-dash-enroll__tooltip-enroll mt-1.5 flex items-center gap-1.5"
           >
-            {`สมัครใหม่ ${tip.enrollments.toLocaleString("th-TH")} คน`}
-          </p>
-          <p
+            <span
+              id="music-school-dash-enroll-tooltip-enroll-dot"
+              className="music-school-dash-enroll__tooltip-dot h-1.5 w-1.5 shrink-0 rounded-full bg-[#1b84ff]"
+            />
+            <span
+              id="music-school-dash-enroll-tooltip-enroll-label"
+              className="music-school-dash-enroll__tooltip-label text-[11px] text-[#9a9cae]"
+            >
+              สมัครใหม่
+            </span>
+            <span
+              id="music-school-dash-enroll-tooltip-enroll-value"
+              className="music-school-dash-enroll__tooltip-value ml-auto pl-4 text-[11px] tabular-nums text-[#f5f5f5]"
+            >
+              {`${tip.enrollments.toLocaleString("th-TH")} คน`}
+            </span>
+          </div>
+          <div
             id="music-school-dash-enroll-tooltip-checkin"
-            className="music-school-dash-enroll__tooltip-checkin text-xs text-[#9a9cae]"
+            className="music-school-dash-enroll__tooltip-checkin mt-1 flex items-center gap-1.5"
           >
-            {`เช็กอิน ${tip.checkins.toLocaleString("th-TH")} ครั้ง`}
-          </p>
-          <p
+            <span
+              id="music-school-dash-enroll-tooltip-checkin-dot"
+              className="music-school-dash-enroll__tooltip-dot h-1.5 w-1.5 shrink-0 rounded-full bg-[#5eb2ff]"
+            />
+            <span
+              id="music-school-dash-enroll-tooltip-checkin-label"
+              className="music-school-dash-enroll__tooltip-label text-[11px] text-[#9a9cae]"
+            >
+              เช็กอิน
+            </span>
+            <span
+              id="music-school-dash-enroll-tooltip-checkin-value"
+              className="music-school-dash-enroll__tooltip-value ml-auto pl-4 text-[11px] tabular-nums text-[#f5f5f5]"
+            >
+              {`${tip.checkins.toLocaleString("th-TH")} ครั้ง`}
+            </span>
+          </div>
+          <div
             id="music-school-dash-enroll-tooltip-course"
-            className="music-school-dash-enroll__tooltip-course text-xs text-[#9a9cae]"
+            className="music-school-dash-enroll__tooltip-course mt-1 flex items-center gap-1.5"
           >
-            {`คอร์สฮิต: ${tip.topCourse ?? "—"}`}
-          </p>
-          <p
+            <span
+              id="music-school-dash-enroll-tooltip-course-dot"
+              className="music-school-dash-enroll__tooltip-dot h-1.5 w-1.5 shrink-0 rounded-full bg-[#9a9cae]"
+            />
+            <span
+              id="music-school-dash-enroll-tooltip-course-label"
+              className="music-school-dash-enroll__tooltip-label text-[11px] text-[#9a9cae]"
+            >
+              คอร์สฮิต
+            </span>
+            <span
+              id="music-school-dash-enroll-tooltip-course-value"
+              className="music-school-dash-enroll__tooltip-value ml-auto max-w-[120px] truncate pl-4 text-right text-[11px] text-[#9a9cae]"
+            >
+              {tip.topCourse ?? "—"}
+            </span>
+          </div>
+          <div
             id="music-school-dash-enroll-tooltip-revenue"
-            className="music-school-dash-enroll__tooltip-revenue mt-1 text-xs text-[#17c653]"
+            className="music-school-dash-enroll__tooltip-revenue mt-1.5 flex items-center gap-1.5"
           >
-            {`ยอดเงิน ${baht(tip.revenue)}`}
-          </p>
+            <span
+              id="music-school-dash-enroll-tooltip-revenue-dot"
+              className="music-school-dash-enroll__tooltip-dot h-1.5 w-1.5 shrink-0 rounded-full bg-[#17c653]"
+            />
+            <span
+              id="music-school-dash-enroll-tooltip-revenue-label"
+              className="music-school-dash-enroll__tooltip-label text-[11px] text-[#9a9cae]"
+            >
+              ยอดเงิน
+            </span>
+            <span
+              id="music-school-dash-enroll-tooltip-revenue-value"
+              className="music-school-dash-enroll__tooltip-value ml-auto pl-4 text-[11px] tabular-nums text-[#17c653]"
+            >
+              {baht(tip.revenue)}
+            </span>
+          </div>
+          <span
+            id="music-school-dash-enroll-tooltip-arrow"
+            className="music-school-dash-enroll__tooltip-arrow absolute -bottom-1 left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 border-b border-r border-[#1e2028] bg-[#0f1116]"
+          />
         </div>
       </div>
     ) : null;
@@ -325,20 +411,29 @@ export default function EnrollmentHeatmap({
       >
         <div
           id="music-school-dash-enroll-heading"
-          className="music-school-dash-enroll__heading"
+          className="music-school-dash-enroll__heading flex items-start gap-2.5"
         >
-          <h2
-            id="music-school-dash-enroll-title"
-            className="music-school-dash-enroll__title text-base font-normal text-[#f5f5f5] lg:text-lg"
+          <i
+            id="music-school-dash-enroll-heading-icon"
+            className="music-school-dash-enroll__heading-icon mt-0.5 text-base text-[#1b84ff] ri-calendar-2-line"
+          />
+          <div
+            id="music-school-dash-enroll-heading-text"
+            className="music-school-dash-enroll__heading-text"
           >
-            ปฏิทินการสมัครเรียน
-          </h2>
-          <p
-            id="music-school-dash-enroll-desc"
-            className="music-school-dash-enroll__desc mt-0.5 text-xs text-[#9a9cae] lg:text-sm"
-          >
-            จุดต่อวัน = สมัครใหม่ + เช็กอินเข้าเรียน ยิ่งเข้มนี้ยิ่งคึก
-          </p>
+            <h2
+              id="music-school-dash-enroll-title"
+              className="music-school-dash-enroll__title text-base text-[#f5f5f5] lg:text-lg"
+            >
+              ปฏิทินการสมัครเรียน
+            </h2>
+            <p
+              id="music-school-dash-enroll-desc"
+              className="music-school-dash-enroll__desc mt-0.5 text-xs text-[#9a9cae] lg:text-sm"
+            >
+              จุดต่อวัน = สมัครใหม่ + เช็กอินเข้าเรียน ยิ่งเข้มนี้ยิ่งคึก
+            </p>
+          </div>
         </div>
         <div
           id="music-school-dash-enroll-views"
@@ -350,10 +445,10 @@ export default function EnrollmentHeatmap({
               <button
                 key={option.key}
                 id={`music-school-dash-enroll-view-${option.key}`}
-                className={`music-school-dash-enroll__view-btn inline-flex h-8 items-center rounded-lg px-3 text-xs font-normal transition lg:text-sm ${
+                className={`music-school-dash-enroll__view-btn inline-flex h-8 items-center rounded-lg px-3 text-xs transition-all duration-150 lg:text-sm ${
                   active
-                    ? "bg-[#1b84ff] text-white"
-                    : "text-[#9a9cae] hover:text-[#f5f5f5]"
+                    ? "bg-[#1b84ff] text-white shadow-[0_2px_10px_rgba(27,132,255,0.35)]"
+                    : "text-[#9a9cae] hover:bg-[#1e2028] hover:text-[#f5f5f5]"
                 }`}
                 type="button"
                 aria-pressed={active}
@@ -369,13 +464,90 @@ export default function EnrollmentHeatmap({
         </div>
       </div>
 
+      {data ? (
+        <div
+          id="music-school-dash-enroll-summary"
+          className="music-school-dash-enroll__summary grid grid-cols-1 gap-2 sm:grid-cols-3"
+        >
+          <div
+            id="music-school-dash-enroll-summary-enroll"
+            className="music-school-dash-enroll__summary-enroll flex items-center gap-2.5 rounded-xl border border-[#1e2028] bg-[#16181f] px-3 py-2"
+          >
+            <i
+              id="music-school-dash-enroll-summary-enroll-icon"
+              className="music-school-dash-enroll__summary-enroll-icon ri-user-add-line shrink-0 text-base text-[#1b84ff]"
+            />
+            <span
+              id="music-school-dash-enroll-summary-enroll-label"
+              className="music-school-dash-enroll__summary-enroll-label text-[10px] text-[#9a9cae]"
+            >
+              สมัครใหม่รวม
+            </span>
+            <span
+              id="music-school-dash-enroll-summary-enroll-value"
+              className="music-school-dash-enroll__summary-enroll-value ml-auto text-sm tabular-nums text-[#f5f5f5]"
+            >
+              {`${summary.enrollments.toLocaleString("th-TH")} คน`}
+            </span>
+          </div>
+          <div
+            id="music-school-dash-enroll-summary-checkin"
+            className="music-school-dash-enroll__summary-checkin flex items-center gap-2.5 rounded-xl border border-[#1e2028] bg-[#16181f] px-3 py-2"
+          >
+            <i
+              id="music-school-dash-enroll-summary-checkin-icon"
+              className="music-school-dash-enroll__summary-checkin-icon ri-checkbox-circle-line shrink-0 text-base text-[#5eb2ff]"
+            />
+            <span
+              id="music-school-dash-enroll-summary-checkin-label"
+              className="music-school-dash-enroll__summary-checkin-label text-[10px] text-[#9a9cae]"
+            >
+              เช็กอินรวม
+            </span>
+            <span
+              id="music-school-dash-enroll-summary-checkin-value"
+              className="music-school-dash-enroll__summary-checkin-value ml-auto text-sm tabular-nums text-[#f5f5f5]"
+            >
+              {`${summary.checkins.toLocaleString("th-TH")} ครั้ง`}
+            </span>
+          </div>
+          <div
+            id="music-school-dash-enroll-summary-peak"
+            className="music-school-dash-enroll__summary-peak flex items-center gap-2.5 rounded-xl border border-[#1e2028] bg-[#16181f] px-3 py-2"
+          >
+            <i
+              id="music-school-dash-enroll-summary-peak-icon"
+              className="music-school-dash-enroll__summary-peak-icon ri-fire-line shrink-0 text-base text-[#1b84ff]"
+            />
+            <span
+              id="music-school-dash-enroll-summary-peak-label"
+              className="music-school-dash-enroll__summary-peak-label text-[10px] text-[#9a9cae]"
+            >
+              วันคึกคักสุด
+            </span>
+            <span
+              id="music-school-dash-enroll-summary-peak-value"
+              className="music-school-dash-enroll__summary-peak-value ml-auto text-sm tabular-nums text-[#f5f5f5]"
+            >
+              {`${summary.peakTotal.toLocaleString("th-TH")} ครั้ง`}
+            </span>
+            <span
+              id="music-school-dash-enroll-summary-peak-date"
+              className="music-school-dash-enroll__summary-peak-date w-14 shrink-0 text-right text-[10px] tabular-nums text-[#6b6e7f]"
+            >
+              {summary.peakDate ? thShortMonth(summary.peakDate) : "—"}
+            </span>
+          </div>
+        </div>
+      ) : null}
+
       {errorBlock}
 
       {data && view === "day" && (
         data.days.length === 0 ? (
           <p
             id="music-school-dash-enroll-day-empty"
-            className="music-school-dash-enroll__day-empty rounded-lg bg-[#16181f] px-3 py-6 text-center text-xs text-[#6b6e7f] lg:text-sm"
+            className="music-school-dash-enroll__day-empty rounded-xl border border-[#1e2028] bg-[#16181f] px-3 py-6 text-center text-xs text-[#6b6e7f] lg:text-sm"
           >
             ยังไม่มีข้อมูลการสมัครเรียนรายวันของปีนี้
           </p>
@@ -386,7 +558,7 @@ export default function EnrollmentHeatmap({
           >
             <div
               id="music-school-dash-enroll-day-body"
-              className="music-school-dash-enroll__day-body flex gap-1.5"
+              className="music-school-dash-enroll__day-body flex gap-2"
             >
               <div
                 id="music-school-dash-enroll-weekdays"
@@ -396,7 +568,7 @@ export default function EnrollmentHeatmap({
                   <span
                     key={label}
                     id={`music-school-dash-enroll-weekday-${index}`}
-                    className="music-school-dash-enroll__weekday-label h-[10px] w-4 text-right text-[9px] leading-[10px] text-[#6b6e7f]"
+                    className="music-school-dash-enroll__weekday-label flex h-[13px] w-5 items-center justify-end text-[10px] leading-[13px] text-[#6b6e7f]"
                   >
                     {label}
                   </span>
@@ -421,7 +593,7 @@ export default function EnrollmentHeatmap({
                       <span
                         key={tick.monthIndex}
                         id={`music-school-dash-enroll-month-tick-${tick.monthIndex}`}
-                        className="music-school-dash-enroll__month-tick absolute top-0 whitespace-nowrap text-[10px] text-[#6b6e7f]"
+                        className="music-school-dash-enroll__month-tick absolute top-0 whitespace-nowrap text-[10px] font-normal text-[#6b6e7f] lg:text-xs"
                         style={{ left: tick.column * CELL_PITCH }}
                       >
                         {THAI_SHORT_MONTHS[tick.monthIndex]}
@@ -431,7 +603,7 @@ export default function EnrollmentHeatmap({
                   <div
                     id="music-school-dash-enroll-day-grid"
                     className="music-school-dash-enroll__day-grid grid grid-flow-col gap-[3px]"
-                    style={{ gridTemplateRows: "repeat(7, 10px)" }}
+                    style={{ gridTemplateRows: `repeat(7, ${CELL_SIZE}px)` }}
                   >
                     {dayGrid.slots.map((date, index) => {
                       const inYear = date.getUTCFullYear() === year;
@@ -451,10 +623,10 @@ export default function EnrollmentHeatmap({
                         <div
                           key={index}
                           id={`music-school-dash-enroll-day-cell-${index}`}
-                          className={`music-school-dash-enroll__day-cell h-[10px] w-[10px] rounded-[2px] transition-transform ${
+                          className={`music-school-dash-enroll__day-cell relative h-[13px] w-[13px] rounded-[4px] transition-all duration-150 ${
                             level >= 0
-                              ? `${LEVEL_BG[level]} hover:scale-125 hover:ring-1 hover:ring-[#f5f5f5]/70`
-                              : "bg-transparent"
+                              ? `${LEVEL_BG[level]} hover:z-10 hover:scale-[1.35] hover:shadow-[0_0_12px_rgba(27,132,255,0.55)] hover:ring-2 hover:ring-white/80`
+                              : "pointer-events-none opacity-0"
                           }`}
                           aria-label={label}
                           onMouseEnter={
@@ -479,7 +651,7 @@ export default function EnrollmentHeatmap({
                 </div>
                 <div
                   id="music-school-dash-enroll-legend"
-                  className="music-school-dash-enroll__legend mt-2 flex items-center justify-end gap-1 text-[10px] text-[#6b6e7f]"
+                  className="music-school-dash-enroll__legend mt-2 flex items-center justify-end gap-1.5 text-[10px] text-[#6b6e7f]"
                 >
                   <span
                     id="music-school-dash-enroll-legend-low"
@@ -489,9 +661,9 @@ export default function EnrollmentHeatmap({
                   </span>
                   {LEGEND_BG.map((bg, index) => (
                     <span
-                      key={bg}
+                      key={index}
                       id={`music-school-dash-enroll-legend-swatch-${index}`}
-                      className={`music-school-dash-enroll__legend-swatch h-[10px] w-[10px] rounded-[2px] ${bg}`}
+                      className={`music-school-dash-enroll__legend-swatch h-3 w-3 rounded-[4px] ${bg}`}
                     />
                   ))}
                   <span
@@ -512,7 +684,7 @@ export default function EnrollmentHeatmap({
         data.months.length === 0 ? (
           <p
             id="music-school-dash-enroll-month-empty"
-            className="music-school-dash-enroll__month-empty rounded-lg bg-[#16181f] px-3 py-6 text-center text-xs text-[#6b6e7f] lg:text-sm"
+            className="music-school-dash-enroll__month-empty rounded-xl border border-[#1e2028] bg-[#16181f] px-3 py-6 text-center text-xs text-[#6b6e7f] lg:text-sm"
           >
             ยังไม่มีข้อมูลการสมัครเรียนรายเดือนของปีนี้
           </p>
@@ -529,7 +701,7 @@ export default function EnrollmentHeatmap({
             >
               <div
                 id="music-school-dash-enroll-month-grid"
-                className="music-school-dash-enroll__month-grid grid grid-cols-3 gap-2 sm:grid-cols-4 lg:grid-cols-6"
+                className="music-school-dash-enroll__month-grid grid grid-cols-3 gap-2.5 sm:grid-cols-4 lg:grid-cols-6"
               >
                 {data.months.map((month) => {
                   const date = parseUTCDate(`${month.month}-01`);
@@ -539,7 +711,7 @@ export default function EnrollmentHeatmap({
                     <div
                       key={month.month}
                       id={`music-school-dash-enroll-month-cell-${month.month}`}
-                      className={`music-school-dash-enroll__month-cell flex h-20 flex-col justify-between rounded-lg p-2 transition-transform hover:scale-[1.03] hover:ring-1 hover:ring-[#f5f5f5]/70 ${LEVEL_BG[level]}`}
+                      className={`music-school-dash-enroll__month-cell flex h-24 flex-col justify-between rounded-lg p-3 transition-all duration-150 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(0,0,0,0.45)] hover:ring-1 hover:ring-white/30 ${LEVEL_BG[level]}`}
                       aria-label={`${THAI_FULL_MONTHS[date.getUTCMonth()]} ${beYear(date)} สมัครใหม่ ${month.enrollments} คน เช็กอิน ${month.checkins} ครั้ง`}
                       onMouseEnter={(event) =>
                         showTip(
@@ -556,13 +728,13 @@ export default function EnrollmentHeatmap({
                     >
                       <span
                         id={`music-school-dash-enroll-month-label-${month.month}`}
-                        className="music-school-dash-enroll__month-label text-xs text-[#f5f5f5]"
+                        className="music-school-dash-enroll__month-label text-xs text-[#e9ecf3]"
                       >
                         {thShortMonth(date)}
                       </span>
                       <span
                         id={`music-school-dash-enroll-month-total-${month.month}`}
-                        className="music-school-dash-enroll__month-total text-sm font-normal text-[#f5f5f5]"
+                        className="music-school-dash-enroll__month-total text-lg tabular-nums text-[#f5f5f5]"
                       >
                         {`+ ${total.toLocaleString("th-TH")}`}
                       </span>
@@ -572,7 +744,7 @@ export default function EnrollmentHeatmap({
               </div>
               <div
                 id="music-school-dash-enroll-month-legend"
-                className="music-school-dash-enroll__month-legend mt-3 flex items-center justify-end gap-1 text-[10px] text-[#6b6e7f]"
+                className="music-school-dash-enroll__month-legend mt-3 flex items-center justify-end gap-1.5 text-[10px] text-[#6b6e7f]"
               >
                 <span
                   id="music-school-dash-enroll-month-legend-low"
@@ -582,9 +754,9 @@ export default function EnrollmentHeatmap({
                 </span>
                 {LEGEND_BG.map((bg, index) => (
                   <span
-                    key={bg}
+                    key={index}
                     id={`music-school-dash-enroll-month-legend-swatch-${index}`}
-                    className={`music-school-dash-enroll__month-legend-swatch h-[10px] w-[10px] rounded-[2px] ${bg}`}
+                    className={`music-school-dash-enroll__month-legend-swatch h-3 w-3 rounded-[4px] ${bg}`}
                   />
                 ))}
                 <span
@@ -604,7 +776,7 @@ export default function EnrollmentHeatmap({
         data.years.length === 0 ? (
           <p
             id="music-school-dash-enroll-year-empty"
-            className="music-school-dash-enroll__year-empty rounded-lg bg-[#16181f] px-3 py-6 text-center text-xs text-[#6b6e7f] lg:text-sm"
+            className="music-school-dash-enroll__year-empty rounded-xl border border-[#1e2028] bg-[#16181f] px-3 py-6 text-center text-xs text-[#6b6e7f] lg:text-sm"
           >
             ยังไม่มีข้อมูลภาพรวมทั้งปี
           </p>
@@ -627,18 +799,18 @@ export default function EnrollmentHeatmap({
                 <div
                   key={item.year}
                   id={`music-school-dash-enroll-year-row-${item.year}`}
-                  className="music-school-dash-enroll__year-row flex items-center gap-3 rounded-lg border border-[#1e2028] bg-[#16181f] px-3 py-2.5"
+                  className="music-school-dash-enroll__year-row flex items-center gap-3 rounded-xl border border-[#1e2028] bg-[#16181f] px-3 py-3 transition-colors hover:border-[#23252f]"
                   title={`สมัครใหม่ ${item.enrollments} คน เช็กอิน ${item.checkins} ครั้ง ยอดเงิน ${baht(item.revenue)}`}
                 >
                   <span
                     id={`music-school-dash-enroll-year-label-${item.year}`}
-                    className="music-school-dash-enroll__year-label w-14 shrink-0 text-sm text-[#f5f5f5]"
+                    className="music-school-dash-enroll__year-label w-14 shrink-0 text-sm tabular-nums text-[#f5f5f5]"
                   >
                     {String(be)}
                   </span>
                   <div
                     id={`music-school-dash-enroll-year-bars-${item.year}`}
-                    className="music-school-dash-enroll__year-bars min-w-0 flex-1 space-y-1.5"
+                    className="music-school-dash-enroll__year-bars min-w-0 flex-1 space-y-2"
                   >
                     <div
                       id={`music-school-dash-enroll-year-enroll-line-${item.year}`}
@@ -646,26 +818,23 @@ export default function EnrollmentHeatmap({
                     >
                       <span
                         id={`music-school-dash-enroll-year-enroll-caption-${item.year}`}
-                        className="music-school-dash-enroll__year-enroll-caption w-12 shrink-0 text-[10px] text-[#6b6e7f] lg:text-xs"
+                        className="music-school-dash-enroll__year-enroll-caption w-14 shrink-0 text-[10px] text-[#6b6e7f] lg:text-xs"
                       >
                         สมัคร
                       </span>
                       <div
                         id={`music-school-dash-enroll-year-enroll-track-${item.year}`}
-                        className="music-school-dash-enroll__year-enroll-track h-2 flex-1 overflow-hidden rounded-full bg-[#1b1d26]"
+                        className="music-school-dash-enroll__year-enroll-track h-2.5 flex-1 overflow-hidden rounded-full bg-[#16181f] ring-1 ring-[#23252f]"
                       >
                         <div
                           id={`music-school-dash-enroll-year-enroll-bar-${item.year}`}
-                          className="music-school-dash-enroll__year-enroll-bar h-full rounded-full"
-                          style={{
-                            width: `${Math.max(enrollPct, 2)}%`,
-                            backgroundColor: "var(--color-chart-1, #1b84ff)",
-                          }}
+                          className="music-school-dash-enroll__year-enroll-bar h-full rounded-full bg-[#1b84ff] transition-all duration-300"
+                          style={{ width: `${Math.max(enrollPct, 2)}%` }}
                         />
                       </div>
                       <span
                         id={`music-school-dash-enroll-year-enroll-value-${item.year}`}
-                        className="music-school-dash-enroll__year-enroll-value w-16 shrink-0 text-right text-xs text-[#9a9cae]"
+                        className="music-school-dash-enroll__year-enroll-value w-20 shrink-0 text-right text-xs tabular-nums text-[#9a9cae]"
                       >
                         {`${item.enrollments.toLocaleString("th-TH")} คน`}
                       </span>
@@ -676,26 +845,23 @@ export default function EnrollmentHeatmap({
                     >
                       <span
                         id={`music-school-dash-enroll-year-revenue-caption-${item.year}`}
-                        className="music-school-dash-enroll__year-revenue-caption w-12 shrink-0 text-[10px] text-[#6b6e7f] lg:text-xs"
+                        className="music-school-dash-enroll__year-revenue-caption w-14 shrink-0 text-[10px] text-[#6b6e7f] lg:text-xs"
                       >
                         ยอดเงิน
                       </span>
                       <div
                         id={`music-school-dash-enroll-year-revenue-track-${item.year}`}
-                        className="music-school-dash-enroll__year-revenue-track h-2 flex-1 overflow-hidden rounded-full bg-[#1b1d26]"
+                        className="music-school-dash-enroll__year-revenue-track h-2.5 flex-1 overflow-hidden rounded-full bg-[#16181f] ring-1 ring-[#23252f]"
                       >
                         <div
                           id={`music-school-dash-enroll-year-revenue-bar-${item.year}`}
-                          className="music-school-dash-enroll__year-revenue-bar h-full rounded-full"
-                          style={{
-                            width: `${Math.max(revenuePct, 2)}%`,
-                            backgroundColor: "var(--color-chart-2, #17c653)",
-                          }}
+                          className="music-school-dash-enroll__year-revenue-bar h-full rounded-full bg-[#5eb2ff] transition-all duration-300"
+                          style={{ width: `${Math.max(revenuePct, 2)}%` }}
                         />
                       </div>
                       <span
                         id={`music-school-dash-enroll-year-revenue-value-${item.year}`}
-                        className="music-school-dash-enroll__year-revenue-value w-16 shrink-0 text-right text-xs text-[#9a9cae]"
+                        className="music-school-dash-enroll__year-revenue-value w-20 shrink-0 text-right text-xs tabular-nums text-[#17c653]"
                       >
                         {baht(item.revenue)}
                       </span>
@@ -703,7 +869,7 @@ export default function EnrollmentHeatmap({
                   </div>
                   <span
                     id={`music-school-dash-enroll-year-checkins-${item.year}`}
-                    className="music-school-dash-enroll__year-checkins w-24 shrink-0 text-right text-xs text-[#9a9cae]"
+                    className="music-school-dash-enroll__year-checkins w-28 shrink-0 text-right text-xs tabular-nums text-[#9a9cae]"
                   >
                     {`เช็กอิน ${item.checkins.toLocaleString("th-TH")}`}
                   </span>
