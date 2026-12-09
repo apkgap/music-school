@@ -65,6 +65,24 @@ const LEVEL_BG = [EMPTY_CELL_CLASS, ...HEAT_CELL_CLASSES];
 
 const LEGEND_BG = LEVEL_BG;
 
+const GOLD_CELL_CLASSES = [
+  "bg-[#3a2c10]",
+  "bg-[#a37b1f]",
+  "bg-[#f6c000]",
+  "bg-[#ffe9a8]",
+];
+
+const RAMP_GREEN = [EMPTY_CELL_CLASS, ...HEAT_CELL_CLASSES];
+const RAMP_GOLD = [EMPTY_CELL_CLASS, ...GOLD_CELL_CLASSES];
+
+const CELL_HOVER_GREEN = "hover:shadow-[0_0_12px_rgba(74,222,128,0.45)]";
+const CELL_HOVER_GOLD = "hover:shadow-[0_0_12px_rgba(246,192,0,0.45)]";
+
+const METRIC_OPTIONS: { key: "activity" | "revenue"; label: string; icon: string; activeClass: string }[] = [
+  { key: "activity", label: "กิจกรรม", icon: "ri-activity-line", activeClass: "bg-[#4ade80] text-[#0d0e12]" },
+  { key: "revenue", label: "รายรับ", icon: "ri-money-dollar-circle-line", activeClass: "bg-[#f6c000] text-[#0d0e12]" },
+];
+
 const CELL_SIZE = 13;
 const CELL_GAP = 3;
 const CELL_PITCH = CELL_SIZE + CELL_GAP;
@@ -145,6 +163,7 @@ export default function EnrollmentHeatmap({
   instrument: string;
 }) {
   const [view, setView] = useState<"day" | "month" | "year">("day");
+  const [metric, setMetric] = useState<"activity" | "revenue">("activity");
   const [data, setData] = useState<EnrollmentHeatmap | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -241,6 +260,33 @@ export default function EnrollmentHeatmap({
     const peakDate = peakIndex >= 0 ? parseUTCDate(days[peakIndex].date) : null;
     return { enrollments, checkins, peakTotal, peakDate };
   }, [data]);
+
+  const revenuePeaks = useMemo(() => {
+    const days = data?.days ?? [];
+    const months = data?.months ?? [];
+    let total = 0;
+    let dayMax = 0;
+    let peakIndex = -1;
+    let peakRevenue = 0;
+    for (let index = 0; index < days.length; index += 1) {
+      const day = days[index];
+      total += day.revenue;
+      if (day.revenue > dayMax) dayMax = day.revenue;
+      if (day.revenue > peakRevenue) {
+        peakRevenue = day.revenue;
+        peakIndex = index;
+      }
+    }
+    let monthMax = 0;
+    for (const month of months) {
+      if (month.revenue > monthMax) monthMax = month.revenue;
+    }
+    const peakDate = peakIndex >= 0 ? parseUTCDate(days[peakIndex].date) : null;
+    return { total, dayMax, monthMax, peakRevenue, peakDate };
+  }, [data]);
+
+  const cellRamp = metric === "revenue" ? RAMP_GOLD : RAMP_GREEN;
+  const cellHoverClass = metric === "revenue" ? CELL_HOVER_GOLD : CELL_HOVER_GREEN;
 
   const showTip = useCallback((payload: TipPayload, element: HTMLElement) => {
     const wrap = tipWrapRef.current;
@@ -431,9 +477,47 @@ export default function EnrollmentHeatmap({
               id="music-school-dash-enroll-desc"
               className="music-school-dash-enroll__desc mt-0.5 text-xs text-[#9a9cae] lg:text-sm"
             >
-              จุดต่อวัน = สมัครใหม่ + เช็กอินเข้าเรียน ยิ่งเข้มนี้ยิ่งคึก
+              {metric === "revenue"
+                ? "สีเข้มขึ้นตามรายรับต่อวัน (ยกเว้นรายการที่ยกเลิก)"
+                : "จุดต่อวัน = สมัครใหม่ + เช็กอินเข้าเรียน ยิ่งเข้มนี้ยิ่งคึก"}
             </p>
           </div>
+        </div>
+        <div
+          id="music-school-dash-enroll-controls"
+          className="music-school-dash-enroll__controls flex flex-col items-end gap-2"
+        >
+        <div
+          id="music-school-dash-enroll-metrics"
+          className="music-school-dash-enroll__metrics flex items-center gap-1 rounded-xl border border-[#1e2028] bg-[#16181f] p-1"
+        >
+          {METRIC_OPTIONS.map((option) => {
+            const active = metric === option.key;
+            return (
+              <button
+                key={option.key}
+                id={`music-school-dash-enroll-metric-${option.key}`}
+                className={`music-school-dash-enroll__metric-btn inline-flex h-7 items-center gap-1.5 rounded-lg px-3 text-xs transition-all duration-150 ${
+                  active
+                    ? option.activeClass
+                    : "text-[#9a9cae] hover:bg-[#1e2028] hover:text-[#f5f5f5]"
+                }`}
+                type="button"
+                aria-pressed={active}
+                onClick={() => {
+                  setMetric(option.key);
+                  setTip(null);
+                }}
+              >
+                <i
+                  id={`music-school-dash-enroll-metric-icon-${option.key}`}
+                  className={`music-school-dash-enroll__metric-icon ${option.icon}`}
+                  aria-hidden="true"
+                />
+                {option.label}
+              </button>
+            );
+          })}
         </div>
         <div
           id="music-school-dash-enroll-views"
@@ -462,12 +546,13 @@ export default function EnrollmentHeatmap({
             );
           })}
         </div>
+        </div>
       </div>
 
       {data ? (
         <div
           id="music-school-dash-enroll-summary"
-          className="music-school-dash-enroll__summary grid grid-cols-1 gap-2 sm:grid-cols-3"
+          className="music-school-dash-enroll__summary grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4"
         >
           <div
             id="music-school-dash-enroll-summary-enroll"
@@ -536,6 +621,33 @@ export default function EnrollmentHeatmap({
               className="music-school-dash-enroll__summary-peak-date w-14 shrink-0 text-right text-[10px] tabular-nums text-[#6b6e7f]"
             >
               {summary.peakDate ? thShortMonth(summary.peakDate) : "—"}
+            </span>
+          </div>
+          <div
+            id="music-school-dash-enroll-summary-revenue"
+            className="music-school-dash-enroll__summary-revenue flex items-center gap-2.5 rounded-xl border border-[#1e2028] bg-[#16181f] px-3 py-2"
+          >
+            <i
+              id="music-school-dash-enroll-summary-revenue-icon"
+              className="music-school-dash-enroll__summary-revenue-icon ri-money-dollar-circle-line shrink-0 text-base text-[#f6c000]"
+            />
+            <span
+              id="music-school-dash-enroll-summary-revenue-label"
+              className="music-school-dash-enroll__summary-revenue-label text-[10px] text-[#9a9cae]"
+            >
+              รายรับรวม
+            </span>
+            <span
+              id="music-school-dash-enroll-summary-revenue-value"
+              className="music-school-dash-enroll__summary-revenue-value ml-auto text-sm tabular-nums text-[#f5f5f5]"
+            >
+              {baht(revenuePeaks.total)}
+            </span>
+            <span
+              id="music-school-dash-enroll-summary-revenue-date"
+              className="music-school-dash-enroll__summary-revenue-date w-14 shrink-0 text-right text-[10px] tabular-nums text-[#6b6e7f]"
+            >
+              {revenuePeaks.peakDate ? thShortMonth(revenuePeaks.peakDate) : "—"}
             </span>
           </div>
         </div>
@@ -613,7 +725,11 @@ export default function EnrollmentHeatmap({
                       const total = day
                         ? day.enrollments + day.checkins
                         : 0;
-                      const level = inYear ? dayLevel(total) : -1;
+                      const level = inYear
+                        ? metric === "revenue"
+                          ? ratioLevel(day ? day.revenue : 0, revenuePeaks.dayMax)
+                          : dayLevel(total)
+                        : -1;
                       const label = day
                         ? `${thShortMonth(date)} สมัครใหม่ ${day.enrollments} คน เช็กอิน ${day.checkins} ครั้ง`
                         : inYear
@@ -625,7 +741,7 @@ export default function EnrollmentHeatmap({
                           id={`music-school-dash-enroll-day-cell-${index}`}
                           className={`music-school-dash-enroll__day-cell relative h-[13px] w-[13px] rounded-[4px] transition-all duration-150 ${
                             level >= 0
-                              ? `${LEVEL_BG[level]} hover:z-10 hover:scale-[1.35] hover:shadow-[0_0_12px_rgba(74,222,128,0.45)] hover:ring-2 hover:ring-white/80`
+                              ? `${cellRamp[level]} ${cellHoverClass} hover:z-10 hover:scale-[1.35] hover:ring-2 hover:ring-white/80`
                               : "pointer-events-none opacity-0"
                           }`}
                           aria-label={label}
@@ -659,7 +775,7 @@ export default function EnrollmentHeatmap({
                   >
                     น้อย
                   </span>
-                  {LEGEND_BG.map((bg, index) => (
+                  {(metric === "revenue" ? RAMP_GOLD : LEGEND_BG).map((bg, index) => (
                     <span
                       key={index}
                       id={`music-school-dash-enroll-legend-swatch-${index}`}
@@ -706,12 +822,15 @@ export default function EnrollmentHeatmap({
                 {data.months.map((month) => {
                   const date = parseUTCDate(`${month.month}-01`);
                   const total = month.enrollments + month.checkins;
-                  const level = ratioLevel(total, monthTotals);
+                  const level =
+                    metric === "revenue"
+                      ? ratioLevel(month.revenue, revenuePeaks.monthMax)
+                      : ratioLevel(total, monthTotals);
                   return (
                     <div
                       key={month.month}
                       id={`music-school-dash-enroll-month-cell-${month.month}`}
-                      className={`music-school-dash-enroll__month-cell flex h-24 flex-col justify-between rounded-lg p-3 transition-all duration-150 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(0,0,0,0.45)] hover:ring-1 hover:ring-white/30 ${LEVEL_BG[level]}`}
+                      className={`music-school-dash-enroll__month-cell flex h-24 flex-col justify-between rounded-lg p-3 transition-all duration-150 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(0,0,0,0.45)] hover:ring-1 hover:ring-white/30 ${cellRamp[level]}`}
                       aria-label={`${THAI_FULL_MONTHS[date.getUTCMonth()]} ${beYear(date)} สมัครใหม่ ${month.enrollments} คน เช็กอิน ${month.checkins} ครั้ง`}
                       onMouseEnter={(event) =>
                         showTip(
@@ -736,7 +855,9 @@ export default function EnrollmentHeatmap({
                         id={`music-school-dash-enroll-month-total-${month.month}`}
                         className="music-school-dash-enroll__month-total text-lg tabular-nums text-[#f5f5f5]"
                       >
-                        {`+ ${total.toLocaleString("th-TH")}`}
+                        {metric === "revenue"
+                          ? baht(month.revenue)
+                          : `+ ${total.toLocaleString("th-TH")}`}
                       </span>
                     </div>
                   );
