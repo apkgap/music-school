@@ -12,11 +12,12 @@ const nextConfig = (phase: string): NextConfig => {
 
   const backendUrl = process.env.NEXT_PUBLIC_API_URL?.trim().replace(/\/+$/, "");
   if (!isDevServer && backendUrl) {
-    // Keep the browser on the frontend origin so its session cookie is first-party.
-    config.env = { NEXT_PUBLIC_API_URL: "" };
+    // Keep cookies first-party and avoid the root Vercel Services API rewrites.
+    const proxyPrefix = "/_backend";
+    config.env = { NEXT_PUBLIC_API_URL: proxyPrefix };
     config.rewrites = async () => [
-      { source: "/api/:path*", destination: `${backendUrl}/api/:path*` },
-      { source: "/uploads/:path*", destination: `${backendUrl}/uploads/:path*` },
+      { source: `${proxyPrefix}/api/:path*`, destination: `${backendUrl}/api/:path*` },
+      { source: `${proxyPrefix}/uploads/:path*`, destination: `${backendUrl}/uploads/:path*` },
     ];
   }
 
