@@ -46,13 +46,19 @@ func handleServiceError(w http.ResponseWriter, contextLabel string, err error) {
 		errors.Is(err, repository.ErrLessonLogNotFound),
 		errors.Is(err, repository.ErrPackageNotFound),
 		errors.Is(err, repository.ErrEnrollmentNotFound),
-		errors.Is(err, repository.ErrPayoutNotFound):
+		errors.Is(err, repository.ErrPayoutNotFound),
+		errors.Is(err, repository.ErrEmployeeProfileNotFound),
+		errors.Is(err, repository.ErrPayrollRunNotFound),
+		errors.Is(err, repository.ErrPayslipNotFound),
+		errors.Is(err, repository.ErrPositionNotFound):
 		status = http.StatusNotFound
 		msg = "resource not found"
 	case errors.Is(err, repository.ErrScheduleCancelled),
 		errors.Is(err, repository.ErrInsufficientSessions),
 		errors.Is(err, repository.ErrPackageInactive),
-		errors.Is(err, repository.ErrPackageRestoreLimit):
+		errors.Is(err, repository.ErrPackageRestoreLimit),
+		errors.Is(err, repository.ErrConflict),
+		errors.Is(err, repository.ErrPositionInUse):
 		status = http.StatusConflict
 	case errors.As(err, &pgErr):
 		switch pgErr.Code {

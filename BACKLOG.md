@@ -13,7 +13,11 @@
 - [x] **แก้/ยกเลิกแพ็กเกจ** — `PUT /api/packages/{id}` และ `DELETE /api/packages/{id}` (status=cancelled)
 - [x] **จัดการรหัสผ่าน** — `POST /api/auth/change-password`, `forgot-password`/`reset-password` (โทเคน sha256 อายุ 1 ชม. dev โหมดคืน token ใน response เพื่อทดสอบ), `PUT /api/users/{id}/password` สำหรับ admin
 - [x] **ค่าตอบแทนอาจารย์ (เงินออก)** — ตาราง `teacher_payouts` (migration 012) + `GET/POST/DELETE /api/teacher-payouts*`, generate ร่างจาก attendance (present+late × อัตรา), คงอัตราเดิมจากรอบก่อน, ห้ามแก้รายการที่ paid/voided แล้ว; ครูเห็นเฉพาะของตัวเอง
-- [ ] **เงินเดือนพนักงาน + ภาษีหัก ณ ที่จ่าย** — ดูแผนในหัวข้อ "แนวทางระบบการเงิน (payroll/ภาษี)" ด้านล่าง
+- [x] **เงินเดือนพนักงาน (payroll)** — ตาราง `positions` / `employee_profiles` / `payroll_runs` / `payslips` (migration 013) + role `staff`, endpoint `/api/positions|employees|payroll/runs|payroll/payslips` (admin) และ `/api/payroll/my-payslips` (ทุกบัญชีดูสลิปตัวเอง)
+  - Engine ภาษี/ประกันสังคมอยู่ใน `internal/service/payroll_tax.go` + unit test ผ่านตามตัวอย่าง rd.go.th (เงินเดือน 50,000 → หัก 1,716.66/เดือน, โบนัส/OT เพิ่มแบบขั้นบันไดสะสม, ธ.ค. ปัดเศษยอดคงเหลือ)
+  - ประกันสังคม 5/5 ฐานขั้นสูงเท่าที่กฎหมายแต่ละปี (≤2568: 15,000 → 2569–71: 17,500 → …), PVD 0 หรือ 2–15% ทั้งสองฝ่าย, เบี้ยเลี้ยงยกเว้นฐานภาษี+สมทบ
+  - รอบจ่ายสถานะ draft→approved→paid, สร้างซ้ำ/แก้รายการเฉพาะ draft, paid ห้ามลบ (ทำรอบแก้)
+- [ ] **ภาษีหัก ณ ที่จ่ายครู (ค่าตอบแทน 40(2) 3%)** — ยังไม่บวกใน `teacher_payouts` (ดูหัวข้อ "แนวทางระบบการเงิน" ข้อ 1)
 - [ ] **Refresh token / session rotation** — ยังใช้ signed token อายุยาว (30 วันเมื่อ remember)
 - [x] **วันหยุดโรงเรียน** — ตาราง `holidays` + CRUD และบังคับใช้ใน CreateSchedules / UpdateSchedule / CreatePackageWithSchedules / แผนแพ็กเกจ (book/move)
 - [ ] **Availability รายครู** — ยังเป็นข้อความ `availability_note` เดิม
@@ -35,6 +39,7 @@
 - [x] **หน้ารายงาน** — `/reports` การ์ดสถิติ + กราฟแท่ง + ตาราง % มาเรียน + ปุ่ม CSV
 - [x] **หน้าการเงิน** — `/billing` 2 แท็บ: เงินเข้า (นักเรียน) และ ค่าตอบแทน (ครู) พร้อมปุ่มคำนวณจากเช็กชื่อ, full pagination ทั้งคู่
 - [x] **หน้าตั้งค่า** — `/settings` 3 แท็บ: วันหยุด (CRUD), เปลี่ยนรหัสผ่านของฉัน, ประวัติการใช้งาน (audit, admin)
+- [x] **หน้าเงินเดือนพนักงาน** — `/payroll` (admin) 3 แท็บ: พนักงาน (CRUD + ผูกบัญชีผู้ใช้), รอบจ่ายเงิน (สร้างรอบ/คำนวณสลิป/อนุมัติ/จ่าย/ยกเลิก + แก้รายสลิป + CSV), ตำแหน่ง (CRUD) — ทุกการกดยืนยันใช้ popup shadcn
 - [x] **แก้ไขบันทึกผลเรียนจาก UI** — ปุ่ม "แก้ไข" ในหน้า lesson-logs ใช้ LessonLogFormModal โหมด edit
 - [x] **ลืมรหัสผ่านที่หน้า login** — โฟลว์ forgot → token → reset 3 ขั้นตอน
 - [ ] ลบหน้าทดลอง `frontend/src/app/test-upload/` เมื่อไม่ต้องใช้
@@ -62,10 +67,9 @@
    - เพิ่มคอลัมน์ `tax_rate` (ค่าเริ่มต้น 3%), `tax_amount`, `net_amount` ใน `teacher_payouts`
    - ตอน generate/แก้ rate ให้คำนวณ gross → tax → net อัตโนมัติ, ยอดที่ตัดจ่ายจริง = net
    - รายงานสรุป ภ.ง.ด.1 / ใบหัก ณ ที่จ่ายต่อเดือน (CSV สำหรับนักบัญชี)
-2. **เงินเดือนพนักงาน (เงินได้ 40(1))**
-   - ตารางใหม่ `staff_salaries`: employee(user_id), เดือน, base, ค่าตอบแทนพิเศษ, วันลาค้าง, หักประกันสังคม ม.33 5% (เพดานฐาน 15,000 → หักไม่เกิน 750), ภาษี progressive, net, สถานะ pending/paid
-   - ฐานข้อมูล rate: ตารางภาษีบุคคลธรรมดาขั้นบันได (0/5/10/15/20/25/30/35%) + ค่าลดหย่อน ตั้งเป็นตาราง config แก้ปีต่อปีได้ ไม่ต้อง hardcode
-   - ผู้ใช้ role `staff` เพิ่มใน enum หรือ reuse admin ที่ไม่สอน — ตัดสินใจก่อน implement
+2. **เงินเดือนพนักงาน (เงินได้ 40(1))** — ทำแล้ว ✅ (`/payroll` + engine ใน `payroll_tax.go`)
+   - ตาราง `payroll_runs`/`payslips`: employee(user_id), เดือน, base, OT/ค่ากะ/คอม/โบนัส/เบี้ยเลี้ยง, หักประกันสังคม ม.33 5% (เพดานฐานตามปี 15,000→17,500 ฐาน 1 ม.ค. 2569), ภาษี progressive, PVD 2–15% สองฝ่าย, net, สถานะ draft/approved/paid/voided
+   - คงเหลือเฟส 2b: ค่าลดหย่อนเฉพาะบุคคลตามแบบ ล.ย.01 (คู่สมรส/บุตร/ดอกเบี้ยบ้าน) — ตอนนี้ใช้ส่วนตัว 60,000 + ชั้น 10,000 ของ PVD เท่านั้น
 3. **รายจ่ายดำเนินการอื่น**
    - ตาราง `other_expenses`: category (ค่าห้อง/อุปกรณ์/ไฟฟ้า/การตลาด), amount, paid_at, voided ได้แบบ payments
 4. **รายงานภาพรวม (หน้า reports)**

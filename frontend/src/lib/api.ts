@@ -6,6 +6,8 @@ import type {
   Branch,
   Course,
   CourseLevel,
+  EmployeeProfile,
+  EmploymentType,
   Holiday,
   LessonLog,
   PackagePlan,
@@ -16,6 +18,10 @@ import type {
   PaymentRecord,
   PayoutListResult,
   TeacherPayout,
+  PayrollRun,
+  Payslip,
+  Position,
+  UpdatePayslipPayload,
   ReportsAttendanceByTeacher,
   ReportsRevenuePoint,
   ReportsSummary,
@@ -713,6 +719,143 @@ export async function voidTeacherPayout(id: string): Promise<TeacherPayout> {
     `/api/teacher-payouts/${encodeURIComponent(id)}`,
     { method: "DELETE" }
   );
+}
+
+// ---------------------------------------------------------------------------
+// Payroll (เงินเดือนพนักงาน)
+// ---------------------------------------------------------------------------
+
+export async function fetchPositions(params?: {
+  include_inactive?: boolean;
+}): Promise<Position[]> {
+  return apiRequest<Position[]>(
+    `/api/positions${buildQueryString({ ...(params ?? {}) })}`
+  );
+}
+
+export interface PositionPayload {
+  name: string;
+  description?: string;
+  is_active?: boolean;
+}
+
+export async function createPosition(data: PositionPayload): Promise<Position> {
+  return apiRequest<Position>("/api/positions", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function updatePosition(
+  id: string,
+  data: PositionPayload
+): Promise<Position> {
+  return apiRequest<Position>(`/api/positions/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function deletePosition(id: string): Promise<void> {
+  await apiRequest<unknown>(`/api/positions/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+}
+
+export async function fetchEmployees(): Promise<EmployeeProfile[]> {
+  return apiRequest<EmployeeProfile[]>("/api/employees");
+}
+
+export interface UpsertEmployeePayload {
+  user_id: string;
+  position_id?: string;
+  hire_date?: string; // YYYY-MM-DD
+  base_salary: number;
+  employment_type: EmploymentType;
+  pvd_rate: number;
+  insured: boolean;
+  bank_name?: string;
+  bank_account?: string;
+  notes?: string;
+}
+
+export async function upsertEmployee(
+  data: UpsertEmployeePayload
+): Promise<EmployeeProfile> {
+  return apiRequest<EmployeeProfile>("/api/employees", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function deleteEmployee(userId: string): Promise<void> {
+  await apiRequest<unknown>(
+    `/api/employees/${encodeURIComponent(userId)}`,
+    { method: "DELETE" }
+  );
+}
+
+export async function fetchPayrollRuns(): Promise<PayrollRun[]> {
+  return apiRequest<PayrollRun[]>("/api/payroll/runs");
+}
+
+export interface CreatePayrollRunPayload {
+  period_year: number;
+  period_month: number;
+  pay_date?: string; // defaults to last day of the period month
+  note?: string;
+}
+
+export async function createPayrollRun(
+  data: CreatePayrollRunPayload
+): Promise<PayrollRun> {
+  return apiRequest<PayrollRun>("/api/payroll/runs", {
+    method: "POST",
+    body: JSON.stringify(data),
+  });
+}
+
+export async function fetchPayrollRun(id: string): Promise<{
+  run: PayrollRun;
+  payslips: Payslip[];
+}> {
+  return apiRequest<{ run: PayrollRun; payslips: Payslip[] }>(
+    `/api/payroll/runs/${encodeURIComponent(id)}`
+  );
+}
+
+export async function generatePayrollRun(id: string): Promise<Payslip[]> {
+  return apiRequest<Payslip[]>(
+    `/api/payroll/runs/${encodeURIComponent(id)}/generate`,
+    { method: "POST" }
+  );
+}
+
+export type PayrollRunAction = "approve" | "mark_paid" | "void" | "reopen";
+
+export async function payrollRunAction(
+  id: string,
+  action: PayrollRunAction,
+  note?: string
+): Promise<PayrollRun> {
+  return apiRequest<PayrollRun>(
+    `/api/payroll/runs/${encodeURIComponent(id)}/action`,
+    { method: "POST", body: JSON.stringify({ action, note }) }
+  );
+}
+
+export async function updatePayslip(
+  id: string,
+  data: UpdatePayslipPayload
+): Promise<Payslip> {
+  return apiRequest<Payslip>(
+    `/api/payroll/payslips/${encodeURIComponent(id)}`,
+    { method: "PATCH", body: JSON.stringify(data) }
+  );
+}
+
+export async function fetchMyPayslips(): Promise<Payslip[]> {
+  return apiRequest<Payslip[]>("/api/payroll/my-payslips");
 }
 
 // ---------------------------------------------------------------------------

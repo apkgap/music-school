@@ -1,4 +1,4 @@
-export type UserRole = "admin" | "teacher" | "student";
+export type UserRole = "admin" | "teacher" | "student" | "staff";
 
 export interface PackageLesson {
   id: string;
@@ -300,6 +300,106 @@ export interface PayoutListResult {
   items: TeacherPayout[];
   total: number; // sum of non-voided amounts (THB)
   count: number; // total rows matching the filter
+}
+
+export interface Position {
+  id: string;
+  name: string;
+  description?: string;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export type EmploymentType = "full_time" | "part_time" | "contract";
+
+export interface EmployeeProfile {
+  id: string;
+  user_id: string;
+  full_name: string;
+  email: string;
+  phone?: string;
+  position_id?: string | null;
+  position_name?: string | null;
+  hire_date: string; // YYYY-MM-DD
+  base_salary: number;
+  employment_type: EmploymentType;
+  pvd_rate: number; // 0 or 2-15 (%)
+  insured: boolean;
+  bank_name?: string | null;
+  bank_account?: string | null;
+  notes?: string | null;
+  user_is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export type PayrollRunStatus = "draft" | "approved" | "paid" | "voided";
+
+export interface PayrollRun {
+  id: string;
+  period_year: number;
+  period_month: number; // 1-12 calendar month
+  pay_date: string; // YYYY-MM-DD
+  status: PayrollRunStatus;
+  note?: string | null;
+  created_by_name?: string | null;
+  approved_at?: string | null;
+  paid_at?: string | null;
+  created_at: string;
+  updated_at: string;
+  employee_count: number;
+  total_earnings: number;
+  total_deductions: number;
+  total_net: number;
+  total_tax: number;
+  ss_employee_total: number;
+  ss_employer_total: number;
+  pvd_employee_total: number;
+  pvd_employer_total: number;
+  employer_cost: number;
+}
+
+export interface Payslip {
+  id: string;
+  run_id: string;
+  employee_id: string;
+  employee_name: string;
+  position_name?: string | null;
+  base_salary: number;
+  overtime: number;
+  shift_allowance: number;
+  commission: number;
+  bonus: number;
+  per_diem: number;
+  other_earnings: number;
+  total_earnings: number;
+  ss_employee: number;
+  pvd_employee: number;
+  tax_amount: number;
+  other_deductions: number;
+  total_deductions: number;
+  net_pay: number;
+  ss_employer: number;
+  pvd_employer: number;
+  ytd_regular: number;
+  ytd_special: number;
+  ytd_tax: number;
+  period_index: number;
+  note?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface UpdatePayslipPayload {
+  overtime?: number;
+  shift_allowance?: number;
+  commission?: number;
+  bonus?: number;
+  per_diem?: number;
+  other_earnings?: number;
+  other_deductions?: number;
+  note?: string;
 }
 
 export interface Holiday {

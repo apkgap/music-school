@@ -78,6 +78,10 @@ const STYLE_MAP: Record<
     label: "ครูผู้สอน",
     className: "border-transparent bg-[#1b84ff]/15 text-[#1b84ff]",
   },
+  staff: {
+    label: "พนักงาน",
+    className: "border-transparent bg-[#f6c000]/15 text-[#f6c000]",
+  },
   student: {
     label: "นักเรียน",
     className: "border-transparent bg-[#17c653]/15 text-[#17c653]",

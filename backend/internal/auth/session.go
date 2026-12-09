@@ -128,7 +128,7 @@ func RequireActiveUser(load func(context.Context, string) (string, bool, error))
 				writeAuthError(w, http.StatusServiceUnavailable, "unable to verify session")
 				return
 			}
-			if !active || (role != "admin" && role != "teacher" && role != "student") {
+			if !active || (role != "admin" && role != "teacher" && role != "student" && role != "staff") {
 				writeAuthError(w, http.StatusUnauthorized, "session user unavailable")
 				return
 			}

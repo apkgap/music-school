@@ -128,7 +128,7 @@ func (s *SchoolService) ListUsers(ctx context.Context) ([]model.User, error) {
 
 func (s *SchoolService) ListUsersByFilter(ctx context.Context, role string, isActive *bool, query string) ([]model.User, error) {
 	cleanRole := strings.TrimSpace(role)
-	if cleanRole != "" && cleanRole != "admin" && cleanRole != "teacher" && cleanRole != "student" {
+	if cleanRole != "" && cleanRole != "admin" && cleanRole != "teacher" && cleanRole != "student" && cleanRole != "staff" {
 		return nil, fmt.Errorf("%w: invalid role filter", ErrInvalidInput)
 	}
 	return s.repo.ListUsersFiltered(ctx, cleanRole, isActive, strings.TrimSpace(query))
@@ -138,7 +138,7 @@ func (s *SchoolService) CreateUser(ctx context.Context, actorID string, req mode
 	if strings.TrimSpace(req.Email) == "" || strings.TrimSpace(req.FullName) == "" {
 		return model.User{}, fmt.Errorf("%w: email and full_name are required", ErrInvalidInput)
 	}
-	if req.Role != "admin" && req.Role != "teacher" && req.Role != "student" {
+	if req.Role != "admin" && req.Role != "teacher" && req.Role != "student" && req.Role != "staff" {
 		return model.User{}, fmt.Errorf("%w: invalid role", ErrInvalidInput)
 	}
 	created, err := s.repo.CreateUser(ctx, req)

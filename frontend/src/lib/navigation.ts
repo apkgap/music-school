@@ -78,6 +78,12 @@ export const NAV_GROUPS: NavGroup[] = [
         roles: ["admin", "teacher"],
       },
       {
+        label: "เงินเดือนพนักงาน",
+        href: "/payroll",
+        icon: "ri-hand-coin-line",
+        roles: ["admin"],
+      },
+      {
         label: "รายงาน",
         href: "/reports",
         icon: "ri-bar-chart-2-line",
