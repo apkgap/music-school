@@ -345,13 +345,13 @@ export default function ScheduleHeatmap({ year }: { year: number }) {
                         {cell ? (
                           <div
                             id={`music-school-dash-schedule-tip-${hour}-${day}`}
-                            className={`music-school-dash-schedule__tip pointer-events-none absolute z-20 whitespace-nowrap rounded-xl border border-[#1e2028] border-l-2 border-l-[#1b84ff] bg-[#0f1116] px-3 py-2 text-xs opacity-0 shadow-2xl ring-1 ring-black/40 transition-opacity duration-150 group-hover:opacity-100 ${tipHorizontalClass(
+                            className={`music-school-dash-schedule__tip pointer-events-none absolute z-20 whitespace-nowrap rounded-xl border border-[#2b2d38] border-l-2 border-l-[#1b84ff] bg-[#16181f] px-3 py-2 text-xs opacity-0 shadow-xl transition-opacity duration-150 group-hover:opacity-100 ${tipHorizontalClass(
                               day
                             )} ${tipVerticalClass(hour)}`}
                           >
                             <div
                               id={`music-school-dash-schedule-tip-arrow-${hour}-${day}`}
-                              className={`music-school-dash-schedule__tip-arrow absolute left-1/2 h-2.5 w-2.5 -translate-x-1/2 rotate-45 bg-[#0f1116] ${tipArrowClass(
+                              className={`music-school-dash-schedule__tip-arrow absolute left-1/2 h-2.5 w-2.5 -translate-x-1/2 rotate-45 bg-[#16181f] border-[#2b2d38] ${tipArrowClass(
                                 hour
                               )}`}
                             />

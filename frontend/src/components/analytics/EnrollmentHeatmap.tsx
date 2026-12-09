@@ -355,7 +355,7 @@ export default function EnrollmentHeatmap({
       >
         <div
           id="music-school-dash-enroll-tooltip-card"
-          className="music-school-dash-enroll__tooltip-card relative min-w-[200px] rounded-xl border border-[#1e2028] border-l-2 border-l-[#16a34a] bg-[#0f1116] px-3 py-2 shadow-2xl ring-1 ring-black/40"
+          className="music-school-dash-enroll__tooltip-card relative min-w-[210px] rounded-xl border border-[#2b2d38] border-l-2 border-l-[#4ade80] bg-[#16181f] px-3.5 py-2.5 shadow-xl"
         >
           <p
             id="music-school-dash-enroll-tooltip-title"
@@ -449,10 +449,10 @@ export default function EnrollmentHeatmap({
           </div>
           <span
             id="music-school-dash-enroll-tooltip-arrow"
-            className={`music-school-dash-enroll__tooltip-arrow absolute left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 bg-[#0f1116] ${
+            className={`music-school-dash-enroll__tooltip-arrow absolute left-1/2 h-2 w-2 -translate-x-1/2 rotate-45 bg-[#16181f] ${
               tip.flip
-                ? "-top-1 border-t border-l border-[#1e2028]"
-                : "-bottom-1 border-b border-r border-[#1e2028]"
+                ? "-top-1 border-t border-l border-[#2b2d38]"
+                : "-bottom-1 border-b border-r border-[#2b2d38]"
             }`}
           />
         </div>
