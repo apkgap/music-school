@@ -14,17 +14,17 @@ const DAY_SHORT_LABELS = ["จ", "อ", "พ", "พฤ", "ศ", "ส", "อา"]
 const DAY_FULL_LABELS = ["จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์", "อาทิตย์"];
 const EMPTY_CELL_CLASS = "bg-[#15171e] border border-[#23252f]";
 const HEAT_CELL_CLASSES = [
-  "bg-[#0e4a2b]",
-  "bg-[#16a34a]",
-  "bg-[#4ade80]",
-  "bg-[#d9f9e7]",
+  "bg-[#0f4d2c]",
+  "bg-[#177a45]",
+  "bg-[#2fae68]",
+  "bg-[#c9f2d8]",
 ];
 const LEVEL_BG = [EMPTY_CELL_CLASS, ...HEAT_CELL_CLASSES];
 const LEVEL_TEXT = [
   "text-[#6b6e7f]",
-  "text-[#e6f7ec]",
+  "text-[#d7efdd]",
   "text-[#ffffff]",
-  "text-[#0f3d24]",
+  "text-[#ffffff]",
   "text-[#123a24]",
 ];
 const GRID_COLS = "grid-cols-[3.5rem_repeat(7,minmax(0,1fr))]";
@@ -217,7 +217,7 @@ export default function ScheduleHeatmap({ year }: { year: number }) {
               <i
                 id="music-school-dash-schedule-summary-total-icon"
                 aria-hidden="true"
-                className="music-school-dash-schedule__summary-total-icon ri-grid-line text-base text-[#4ade80]"
+                className="music-school-dash-schedule__summary-total-icon ri-grid-line text-base text-[#2fae68]"
               />
               <span
                 id="music-school-dash-schedule-summary-total-label"
@@ -239,7 +239,7 @@ export default function ScheduleHeatmap({ year }: { year: number }) {
               <i
                 id="music-school-dash-schedule-summary-max-icon"
                 aria-hidden="true"
-                className="music-school-dash-schedule__summary-max-icon ri-percent-line text-base text-[#4ade80]"
+                className="music-school-dash-schedule__summary-max-icon ri-percent-line text-base text-[#2fae68]"
               />
               <span
                 id="music-school-dash-schedule-summary-max-label"
@@ -261,7 +261,7 @@ export default function ScheduleHeatmap({ year }: { year: number }) {
               <i
                 id="music-school-dash-schedule-summary-peak-icon"
                 aria-hidden="true"
-                className="music-school-dash-schedule__summary-peak-icon ri-time-line text-base text-[#4ade80]"
+                className="music-school-dash-schedule__summary-peak-icon ri-time-line text-base text-[#2fae68]"
               />
               <span
                 id="music-school-dash-schedule-summary-peak-label"
@@ -328,7 +328,7 @@ export default function ScheduleHeatmap({ year }: { year: number }) {
                             ? cellTooltipText(cell, day, hour, totalRooms)
                             : `${dayName} ${hourLabel(hour)} น. · ไม่มีคลาส`
                         }
-                        className={`music-school-dash-schedule__cell group relative flex h-10 min-h-10 items-center justify-center rounded-lg transition-all duration-150 hover:z-10 hover:scale-[1.04] hover:shadow-[0_0_12px_rgba(74,222,128,0.45)] hover:ring-2 hover:ring-white/70 ${
+                        className={`music-school-dash-schedule__cell group relative flex h-10 min-h-10 items-center justify-center rounded-lg transition-all duration-150 hover:z-10 hover:scale-[1.04] hover:shadow-[0_0_12px_rgba(47,174,104,0.4)] hover:ring-2 hover:ring-white/70 ${
                           LEVEL_BG[level]
                         }`}
                       >
@@ -367,7 +367,7 @@ export default function ScheduleHeatmap({ year }: { year: number }) {
                             >
                               <span
                                 id={`music-school-dash-schedule-tip-rooms-dot-${hour}-${day}`}
-                                className="music-school-dash-schedule__tip-rooms-dot h-1.5 w-1.5 shrink-0 rounded-full bg-[#4ade80]"
+                                className="music-school-dash-schedule__tip-rooms-dot h-1.5 w-1.5 shrink-0 rounded-full bg-[#2fae68]"
                               />
                               <span
                                 id={`music-school-dash-schedule-tip-rooms-text-${hour}-${day}`}
@@ -385,7 +385,7 @@ export default function ScheduleHeatmap({ year }: { year: number }) {
                               <div
                                 id={`music-school-dash-schedule-tip-bar-fill-${hour}-${day}`}
                                 style={{ width: `${barWidth}%` }}
-                                className="music-school-dash-schedule__tip-bar-fill h-full rounded-full bg-[#4ade80]"
+                                className="music-school-dash-schedule__tip-bar-fill h-full rounded-full bg-[#2fae68]"
                               />
                             </div>
                             <div
@@ -394,7 +394,7 @@ export default function ScheduleHeatmap({ year }: { year: number }) {
                             >
                               <span
                                 id={`music-school-dash-schedule-tip-classes-dot-${hour}-${day}`}
-                                className="music-school-dash-schedule__tip-classes-dot h-1.5 w-1.5 shrink-0 rounded-full bg-[#d9f9e7]"
+                                className="music-school-dash-schedule__tip-classes-dot h-1.5 w-1.5 shrink-0 rounded-full bg-[#c9f2d8]"
                               />
                               <span
                                 id={`music-school-dash-schedule-tip-classes-text-${hour}-${day}`}
