@@ -37,6 +37,11 @@ export const NAV_GROUPS: NavGroup[] = [
             href: "/students/new",
             icon: "ri-user-add-line",
           },
+          {
+            label: "วิเคราะห์นักเรียน",
+            href: "/students/analytics",
+            icon: "ri-pie-chart-2-line",
+          },
         ],
       },
       {

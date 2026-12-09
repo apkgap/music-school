@@ -87,6 +87,10 @@ func main() {
 	reportSvc := service.NewReportService(reportRepo)
 	reportHandler := handler.NewReportHandler(reportSvc)
 
+	analyticsRepo := repository.NewAnalyticsRepository(pool)
+	analyticsSvc := service.NewAnalyticsService(analyticsRepo)
+	analyticsHandler := handler.NewAnalyticsHandler(analyticsSvc)
+
 	r := chi.NewRouter()
 	r.Use(middleware.RequestID)
 	r.Use(middleware.RealIP)
@@ -208,6 +212,9 @@ func main() {
 			staff.Get("/reports/summary", reportHandler.Summary)
 			staff.Get("/reports/revenue", reportHandler.Revenue)
 			staff.Get("/reports/attendance", reportHandler.Attendance)
+			staff.Get("/analytics/students", analyticsHandler.Students)
+			staff.Get("/analytics/finance", analyticsHandler.Finance)
+			admin.Get("/analytics/staff", analyticsHandler.Staff)
 			admin.Get("/audit-logs", auditLogHandler.List)
 		})
 	})

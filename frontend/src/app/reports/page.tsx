@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import PageSkeleton from "@/components/PageSkeleton";
 import PercentBar from "@/components/PercentBar";
+import FinanceAnalyticsSection from "@/components/reports/FinanceAnalyticsSection";
+import StaffAnalyticsSection from "@/components/reports/StaffAnalyticsSection";
+import { useCurrentUser } from "@/hooks/useCurrentUser";
 import DatePicker from "@/components/ui/DatePicker";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -118,6 +121,7 @@ function exportCsv(filename: string, rows: (string | number)[][]): void {
 }
 
 export default function ReportsPage() {
+  const { user } = useCurrentUser();
   const initialRange = rangeForPreset("this_month");
   const [preset, setPreset] = useState<PresetKey>("this_month");
   const [fromDate, setFromDate] = useState(initialRange.from);
@@ -806,6 +810,21 @@ export default function ReportsPage() {
           </div>
         )}
       </Card>
+
+      <div
+        id="music-school-reports-finance-anchor"
+        className="music-school-reports__finance-anchor"
+      >
+        <FinanceAnalyticsSection />
+      </div>
+      {user?.role === "admin" && (
+        <div
+          id="music-school-reports-staff-anchor"
+          className="music-school-reports__staff-anchor"
+        >
+          <StaffAnalyticsSection />
+        </div>
+      )}
     </div>
   );
 }

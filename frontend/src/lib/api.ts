@@ -946,6 +946,101 @@ export async function fetchMyAnnualIncome(params: { year: number }): Promise<Ann
 }
 
 // ---------------------------------------------------------------------------
+// Analytics (ผลประกอบการ + ประชาศาสตร์)
+// ---------------------------------------------------------------------------
+
+export interface AnalyticsBucket {
+  label: string;
+  count: number;
+  avg?: number;
+}
+
+export interface AnalyticsKeyCount {
+  key: string;
+  label: string;
+  count: number;
+}
+
+export interface FinanceMonthPoint {
+  month: string; // YYYY-MM
+  revenue: number;
+  teacher_cost: number;
+  staff_cost: number;
+  net: number;
+}
+
+export interface FinanceMethodSlice {
+  method: string;
+  label: string;
+  total: number;
+  count: number;
+}
+
+export interface FinanceCourseRevenue {
+  course: string;
+  total: number;
+}
+
+export interface FinanceTeacherRow {
+  teacher_name: string;
+  gross: number;
+  tax: number;
+  net: number;
+}
+
+export interface FinanceAnalytics {
+  from: string;
+  to: string;
+  monthly: FinanceMonthPoint[];
+  by_method: FinanceMethodSlice[];
+  by_course: FinanceCourseRevenue[];
+  teachers: FinanceTeacherRow[];
+  revenue_total: number;
+  teacher_cost_total: number;
+  staff_cost_total: number;
+  withheld_tax_total: number;
+  net_total: number;
+}
+
+export interface StudentAnalytics {
+  total: number;
+  active: number;
+  inactive: number;
+  age_avg: number;
+  age_median: number;
+  age_buckets: AnalyticsBucket[];
+  genders: AnalyticsKeyCount[];
+  tiers: AnalyticsKeyCount[];
+  new_by_month: { month: string; count: number }[];
+}
+
+export interface StaffAnalytics {
+  total: number;
+  active: number;
+  age_avg: number;
+  age_buckets: AnalyticsBucket[];
+  by_type: AnalyticsKeyCount[];
+  by_position: AnalyticsBucket[];
+}
+
+export async function fetchStudentAnalytics(): Promise<StudentAnalytics> {
+  return apiRequest<StudentAnalytics>("/api/analytics/students");
+}
+
+export async function fetchFinanceAnalytics(params?: {
+  from?: string; // YYYY-MM
+  to?: string; // YYYY-MM
+}): Promise<FinanceAnalytics> {
+  return apiRequest<FinanceAnalytics>(
+    `/api/analytics/finance${buildQueryString(params ?? {})}`
+  );
+}
+
+export async function fetchStaffAnalytics(): Promise<StaffAnalytics> {
+  return apiRequest<StaffAnalytics>("/api/analytics/staff");
+}
+
+// ---------------------------------------------------------------------------
 // Packages (update / void / list per student)
 // ---------------------------------------------------------------------------
 
