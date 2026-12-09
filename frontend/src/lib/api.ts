@@ -1041,6 +1041,115 @@ export async function fetchStaffAnalytics(): Promise<StaffAnalytics> {
 }
 
 // ---------------------------------------------------------------------------
+// Analytics dashboard (แดชบอร์ดวิเคราะห์)
+// ---------------------------------------------------------------------------
+
+export interface HeatDay {
+  date: string; // YYYY-MM-DD
+  enrollments: number;
+  revenue: number;
+  checkins: number;
+  top_course?: string | null;
+}
+
+export interface HeatMonth {
+  month: string; // YYYY-MM
+  enrollments: number;
+  revenue: number;
+  checkins: number;
+  top_course?: string | null;
+}
+
+export interface HeatYear {
+  year: number;
+  enrollments: number;
+  revenue: number;
+  checkins: number;
+}
+
+export interface EnrollmentHeatmap {
+  year: number;
+  instrument: string;
+  days: HeatDay[];
+  months: HeatMonth[];
+  years: HeatYear[];
+}
+
+export interface ScheduleCell {
+  day: number; // 1=Mon..7=Sun
+  hour: number;
+  classes: number;
+  rooms_used: number;
+  occupancy_rate: number;
+  top_instrument?: string | null;
+}
+
+export interface ScheduleHeatmap {
+  total_rooms: number;
+  cells: ScheduleCell[];
+}
+
+export interface AgeGroupRow {
+  label: string;
+  sub: string;
+  count: number;
+  percent: number;
+  top_instrument?: string | null;
+}
+
+export interface AgeDistribution {
+  total: number;
+  avg: number;
+  rows: AgeGroupRow[];
+}
+
+export interface FinancialSummaryMonth {
+  month: string; // YYYY-MM or "totals"
+  gross_revenue: number;
+  teacher_payout: number;
+  staff_cost: number;
+  net_profit: number;
+  new_student_count: number;
+  renewal_count: number;
+  renewal_rate: number;
+}
+
+export interface FinancialSummary {
+  year: number;
+  months: FinancialSummaryMonth[];
+  totals: FinancialSummaryMonth;
+}
+
+export async function fetchEnrollmentHeatmap(params: {
+  year: number;
+  instrument?: string;
+}): Promise<EnrollmentHeatmap> {
+  return apiRequest<EnrollmentHeatmap>(
+    `/api/analytics/enrollment-heatmap${buildQueryString(params)}`
+  );
+}
+
+export async function fetchScheduleHeatmap(params?: {
+  year?: number;
+}): Promise<ScheduleHeatmap> {
+  return apiRequest<ScheduleHeatmap>(
+    `/api/analytics/schedule-heatmap${buildQueryString(params ?? {})}`
+  );
+}
+
+export async function fetchAgeDistribution(): Promise<AgeDistribution> {
+  return apiRequest<AgeDistribution>("/api/analytics/age-distribution");
+}
+
+export async function fetchFinancialSummary(params: {
+  year: number;
+}): Promise<FinancialSummary> {
+  return apiRequest<FinancialSummary>(
+    `/api/analytics/financial-summary${buildQueryString(params)}`
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Packages (update / void / list per student)
 // ---------------------------------------------------------------------------
 

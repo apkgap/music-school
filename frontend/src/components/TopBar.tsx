@@ -72,6 +72,9 @@ function getBreadcrumb(pathname: string): { section: string; page: string } {
   if (pathname.startsWith("/performance")) {
     return { section: "Music School", page: "ผลประกอบการ" };
   }
+  if (pathname.startsWith("/analytics")) {
+    return { section: "Music School", page: "แดชบอร์ดวิเคราะห์" };
+  }
   if (pathname.startsWith("/payslips")) {
     return { section: "Music School", page: "สลิปของฉัน" };
   }
