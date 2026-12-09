@@ -112,7 +112,6 @@ const ChartTooltipContent = React.forwardRef<
       labelFormatter,
       color,
       labelClassName,
-      ...props
     },
     ref
   ) => {
@@ -136,7 +135,6 @@ const ChartTooltipContent = React.forwardRef<
           "music-school-ui-chart__tooltip rounded-lg border border-[#1e2028] bg-[#111217] px-3 py-2 text-xs text-[#f5f5f5] shadow-xl",
           className
         )}
-        {...props}
       >
         {tooltipLabel != null && tooltipLabel !== "" ? (
           <div
